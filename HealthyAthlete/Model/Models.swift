@@ -1,0 +1,164 @@
+import Foundation
+import SwiftData
+import AthleteKit
+
+// CloudKit-ready shape (for future sync): every property has a default, every
+// relationship is optional, no unique constraints. Weights are pounds.
+
+@Model
+final class Exercise {
+    var id: UUID = UUID()
+    var name: String = ""
+    /// Always shown on the exercise ("elbows tucked").
+    var pinnedCue: String = ""
+    /// Shown once, in the next workout ("try 190").
+    var nextTimeNote: String = ""
+    var nextTimeNoteWrittenAt: Date?
+    var defaultRestSeconds: Int = 120
+    var weightIncrement: Double = 5
+    var createdAt: Date = Date()
+
+    @Relationship(deleteRule: .nullify, inverse: \TemplateItem.exercise)
+    var templateItems: [TemplateItem]? = []
+    @Relationship(deleteRule: .nullify, inverse: \SessionItem.exercise)
+    var sessionItems: [SessionItem]? = []
+
+    init(name: String, defaultRestSeconds: Int = 120, weightIncrement: Double = 5) {
+        self.id = UUID()
+        self.name = name
+        self.defaultRestSeconds = defaultRestSeconds
+        self.weightIncrement = weightIncrement
+        self.createdAt = Date()
+    }
+}
+
+@Model
+final class WorkoutTemplate {
+    var id: UUID = UUID()
+    var name: String = ""
+    var position: Int = 0
+    var createdAt: Date = Date()
+
+    @Relationship(deleteRule: .cascade, inverse: \TemplateItem.template)
+    var items: [TemplateItem]? = []
+    @Relationship(deleteRule: .nullify, inverse: \WorkoutSession.template)
+    var sessions: [WorkoutSession]? = []
+
+    init(name: String, position: Int = 0) {
+        self.id = UUID()
+        self.name = name
+        self.position = position
+        self.createdAt = Date()
+    }
+
+    var orderedItems: [TemplateItem] { (items ?? []).sorted { $0.position < $1.position } }
+}
+
+@Model
+final class TemplateItem {
+    var id: UUID = UUID()
+    var position: Int = 0
+    var targetSets: Int = 3
+    var repMin: Int = 6
+    var repMax: Int = 10
+    var restSeconds: Int = 120
+    var exercise: Exercise?
+    var template: WorkoutTemplate?
+
+    init(position: Int, exercise: Exercise?, targetSets: Int = 3, repMin: Int = 6, repMax: Int = 10, restSeconds: Int = 120, id: UUID = UUID()) {
+        self.id = id
+        self.position = position
+        self.exercise = exercise
+        self.targetSets = targetSets
+        self.repMin = repMin
+        self.repMax = repMax
+        self.restSeconds = restSeconds
+    }
+}
+
+@Model
+final class WorkoutSession {
+    var id: UUID = UUID()
+    var name: String = ""
+    var startedAt: Date = Date()
+    var endedAt: Date?
+    var template: WorkoutTemplate?
+
+    @Relationship(deleteRule: .cascade, inverse: \SessionItem.session)
+    var items: [SessionItem]? = []
+
+    init(name: String, template: WorkoutTemplate?) {
+        self.id = UUID()
+        self.name = name
+        self.template = template
+        self.startedAt = Date()
+    }
+
+    var orderedItems: [SessionItem] { (items ?? []).sorted { $0.position < $1.position } }
+    var isActive: Bool { endedAt == nil }
+    var allSets: [LoggedSet] { (items ?? []).flatMap { $0.sets ?? [] } }
+    var lastSet: LoggedSet? { allSets.max { $0.completedAt < $1.completedAt } }
+}
+
+@Model
+final class SessionItem {
+    var id: UUID = UUID()
+    var position: Int = 0
+    /// Snapshot so history still reads correctly if the exercise is renamed or deleted.
+    var exerciseName: String = ""
+    var targetSets: Int = 3
+    var repMin: Int = 6
+    var repMax: Int = 10
+    var restSeconds: Int = 120
+    var exercise: Exercise?
+    var session: WorkoutSession?
+
+    @Relationship(deleteRule: .cascade, inverse: \LoggedSet.item)
+    var sets: [LoggedSet]? = []
+
+    init(position: Int, exercise: Exercise?, targetSets: Int = 3, repMin: Int = 6, repMax: Int = 10, restSeconds: Int = 120, id: UUID = UUID()) {
+        self.id = id
+        self.position = position
+        self.exercise = exercise
+        self.exerciseName = exercise?.name ?? ""
+        self.targetSets = targetSets
+        self.repMin = repMin
+        self.repMax = repMax
+        self.restSeconds = restSeconds
+    }
+
+    var orderedSets: [LoggedSet] { (sets ?? []).sorted { $0.completedAt < $1.completedAt } }
+    var workingSetCount: Int { (sets ?? []).filter { !$0.isWarmup }.count }
+    var displayName: String { exercise?.name ?? (exerciseName.isEmpty ? "Deleted exercise" : exerciseName) }
+}
+
+@Model
+final class LoggedSet {
+    var id: UUID = UUID()
+    var weight: Double = 0
+    var reps: Int = 0
+    var rir: Int?
+    var isWarmup: Bool = false
+    var completedAt: Date = Date()
+    var item: SessionItem?
+
+    init(weight: Double, reps: Int, rir: Int?, isWarmup: Bool, completedAt: Date = Date()) {
+        self.id = UUID()
+        self.weight = weight
+        self.reps = reps
+        self.rir = rir
+        self.isWarmup = isWarmup
+        self.completedAt = completedAt
+    }
+
+    var value: SetValue {
+        SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)
+    }
+}
+
+enum AppSchema {
+    static let models: [any PersistentModel.Type] = [
+        Exercise.self, WorkoutTemplate.self, TemplateItem.self,
+        WorkoutSession.self, SessionItem.self, LoggedSet.self,
+    ]
+}

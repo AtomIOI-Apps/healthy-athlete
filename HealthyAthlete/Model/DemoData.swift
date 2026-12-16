@@ -1,0 +1,75 @@
+import Foundation
+import SwiftData
+
+/// Sample data for `-demo` launches (UI tests / CI screenshots). Never touches the real store.
+@MainActor
+enum DemoData {
+    static func seed(_ context: ModelContext) {
+        let bench = Exercise(name: "Bench Press", defaultRestSeconds: 180)
+        bench.pinnedCue = "Shoulder blades pinned, feet planted"
+        bench.nextTimeNote = "Try 190 for the first set"
+        bench.nextTimeNoteWrittenAt = Date().addingTimeInterval(-3 * 86_400)
+        let row = Exercise(name: "Chest-Supported Row", defaultRestSeconds: 120)
+        let incline = Exercise(name: "Incline DB Press", defaultRestSeconds: 120)
+        let lateral = Exercise(name: "Lateral Raise", defaultRestSeconds: 90, weightIncrement: 2.5)
+        let squat = Exercise(name: "Back Squat", defaultRestSeconds: 180)
+        let rdl = Exercise(name: "Romanian Deadlift", defaultRestSeconds: 150)
+        [bench, row, incline, lateral, squat, rdl].forEach { context.insert($0) }
+
+        let upper = WorkoutTemplate(name: "Upper A", position: 0)
+        let lower = WorkoutTemplate(name: "Lower A", position: 1)
+        context.insert(upper)
+        context.insert(lower)
+        let upperPlan: [(Exercise, Int, Int, Int, Int)] = [
+            (bench, 3, 6, 10, 180), (row, 3, 8, 12, 120), (incline, 3, 8, 12, 120), (lateral, 3, 12, 20, 90),
+        ]
+        for (i, p) in upperPlan.enumerated() {
+            let item = TemplateItem(position: i, exercise: p.0, targetSets: p.1, repMin: p.2, repMax: p.3, restSeconds: p.4)
+            context.insert(item)
+            item.template = upper
+        }
+        for (i, ex) in [squat, rdl].enumerated() {
+            let item = TemplateItem(position: i, exercise: ex, restSeconds: ex.defaultRestSeconds)
+            context.insert(item)
+            item.template = lower
+        }
+
+        // Two finished Upper A sessions, a week apart.
+        for daysAgo in [-10.0, -3.0] {
+            let start = Date().addingTimeInterval(daysAgo * 86_400)
+            let s = WorkoutSession(name: "Upper A", template: upper)
+            s.startedAt = start
+            s.endedAt = start.addingTimeInterval(55 * 60)
+            context.insert(s)
+            let benchWeight: Double = daysAgo < -5 ? 180 : 185
+            let plans: [(Exercise, [(Double, Int, Int)])] = [
+                (bench, [(benchWeight, 9, 2), (benchWeight, 8, 1), (benchWeight, daysAgo < -5 ? 7 : 8, 1)]),
+                (row, [(140, 12, 2), (140, 11, 2), (140, 10, 1)]),
+                (incline, [(60, 11, 2), (60, 10, 2), (60, 9, 1)]),
+                (lateral, [(20, 15, 2), (20, 14, 1), (20, 13, 1)]),
+            ]
+            for (i, plan) in plans.enumerated() {
+                let item = SessionItem(position: i, exercise: plan.0, restSeconds: plan.0.defaultRestSeconds)
+                context.insert(item)
+                item.session = s
+                for (j, set) in plan.1.enumerated() {
+                    let logged = LoggedSet(weight: set.0, reps: set.1, rir: set.2, isWarmup: false,
+                                           completedAt: start.addingTimeInterval(Double(i * 12 + j * 3) * 60))
+                    context.insert(logged)
+                    logged.item = item
+                }
+            }
+        }
+
+        // An active session with one warm-up and one working set logged 95 s ago.
+        let active = WorkoutActions.start(template: upper, in: context)
+        active.startedAt = Date().addingTimeInterval(-9 * 60)
+        if let first = active.orderedItems.first {
+            let warm = LoggedSet(weight: 95, reps: 10, rir: nil, isWarmup: true, completedAt: Date().addingTimeInterval(-6 * 60))
+            let work = LoggedSet(weight: 185, reps: 10, rir: 1, isWarmup: false, completedAt: Date().addingTimeInterval(-95))
+            context.insert(warm); warm.item = first
+            context.insert(work); work.item = first
+        }
+        try? context.save()
+    }
+}
