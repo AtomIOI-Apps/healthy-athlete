@@ -15,6 +15,12 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(Format.weight(184.999), "185")
     }
 
+    func testSetsLogged() {
+        XCTAssertEqual(Format.setsLogged(0), "0 sets logged")
+        XCTAssertEqual(Format.setsLogged(1), "1 set logged")
+        XCTAssertEqual(Format.setsLogged(12), "12 sets logged")
+    }
+
     func testSet() {
         XCTAssertEqual(Format.set(s(185, 8, 2)), "185×8 @2")
         XCTAssertEqual(Format.set(s(185, 8, 5)), "185×8 @5+")

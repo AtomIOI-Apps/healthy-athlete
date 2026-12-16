@@ -22,16 +22,20 @@ struct SetComposer: View {
             HStack {
                 Text(isWarmup ? "Warm-up" : "Set \(item.workingSetCount + 1)")
                     .font(.subheadline.bold())
-                Spacer()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
                 if !isWarmup, let beat = suggestion.lastTimeSameSet {
                     Text("Last time: \(Format.set(beat))")
                         .font(.subheadline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.accent)
                         .accessibilityIdentifier("beatTarget")
                 }
             }
 
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: 6) {
                 WeightInput(weight: $weight, increment: item.exercise?.weightIncrement ?? 5)
                 RepsInput(reps: $reps)
                 Spacer(minLength: 0)

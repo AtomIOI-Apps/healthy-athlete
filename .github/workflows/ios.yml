@@ -160,9 +160,12 @@ jobs:
               return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
           runtimes = sorted((k for k in d if "iOS" in k), key=ver, reverse=True)
           for k in runtimes:
-              phones = [x for x in d[k] if x["name"].startswith("iPhone") and "Pro Max" not in x["name"]]
-              if phones:
-                  print(phones[-1]["udid"]); break
+              phones = [x for x in d[k] if x["name"].startswith("iPhone")]
+              # Prefer a base model (e.g. "iPhone 17"), the closest match to Juan's iPhone 15 width.
+              base = [x for x in phones if re.fullmatch(r"iPhone \d+", x["name"])]
+              pick = (base or [x for x in phones if "Pro Max" not in x["name"]] or phones)
+              if pick:
+                  print(pick[-1]["udid"]); break
           ')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$UDID"

@@ -14,6 +14,11 @@ public enum Format {
     }
 
     /// "185×8 @2", "BW×12", "185×8" when RIR wasn't recorded.
+    /// "1 set logged", "3 sets logged".
+    public static func setsLogged(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "set" : "sets") logged"
+    }
+
     public static func set(_ set: SetValue) -> String {
         let load = set.weight <= 0 ? "BW" : weight(set.weight)
         var text = "\(load)×\(set.reps)"

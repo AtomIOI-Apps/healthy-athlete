@@ -156,7 +156,7 @@ struct LiveWorkoutCard: View {
             }
             LastSetLine(lastSetAt: lastSet?.completedAt, restSeconds: lastSet?.item?.restSeconds, compact: true)
             HStack {
-                Text("\(session.allSets.filter { !$0.isWarmup }.count) sets logged")
+                Text(Format.setsLogged(session.allSets.filter { !$0.isWarmup }.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

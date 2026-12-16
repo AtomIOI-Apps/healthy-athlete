@@ -22,7 +22,8 @@ struct WeightInput: View {
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.center)
                     .font(.title2.bold().monospacedDigit())
-                    .frame(width: 76)
+                    .minimumScaleFactor(0.7)
+                    .frame(minWidth: 52, maxWidth: 72)
                     .accessibilityIdentifier("weightField")
                 stepButton("plus") { weight = Prefill.step(weight, by: increment, up: true) }
                     .accessibilityIdentifier("weightPlus")
@@ -54,7 +55,7 @@ struct RepsInput: View {
                     .accessibilityIdentifier("repsMinus")
                 Text("\(reps)")
                     .font(.title2.bold().monospacedDigit())
-                    .frame(minWidth: 36)
+                    .frame(minWidth: 28)
                     .accessibilityIdentifier("repsValue")
                 stepButton("plus") { reps = min(Limits.reps.upperBound, reps + 1) }
                     .accessibilityIdentifier("repsPlus")
@@ -79,7 +80,7 @@ struct RIRDial: View {
             }
             .pickerStyle(.wheel)
             .labelsHidden()
-            .frame(width: 64, height: 100)
+            .frame(width: 52, height: 100)
             .clipped()
             .contentShape(Rectangle())
             .accessibilityIdentifier("rirDial")
@@ -91,7 +92,8 @@ private func stepButton(_ symbol: String, action: @escaping () -> Void) -> some 
     Button(action: action) {
         Image(systemName: symbol)
             .font(.body.weight(.bold))
-            .frame(width: 34, height: 34)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle().inset(by: -4)) // keep a ~38pt tap target
             .background(Circle().fill(Color(white: 0.2)))
     }
     .buttonStyle(.borderless) // required inside List rows, or one tap fires every button in the row
