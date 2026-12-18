@@ -25,6 +25,9 @@ final class CoachSync {
     private(set) var pending = 0
     private(set) var lastSuccess: Date?
     private(set) var deviceName: String?
+    /// Coach's note on the applied plan ("Week of Dec 21"); shown under From Coach.
+    private(set) var planNote: String = ""
+    private(set) var planRev = 0
     var serverText: String {
         get { defaults.string(forKey: Keys.server) ?? "" }
         set { defaults.set(newValue, forKey: Keys.server) }
@@ -45,6 +48,8 @@ final class CoachSync {
         static let since = "coachSync.since"
         static let device = "coachSync.device"
         static let lastSuccess = "coachSync.lastSuccess"
+        static let planRev = "coachSync.planRev"
+        static let planNote = "coachSync.planNote"
     }
 
     private var stateURL: URL {
@@ -62,6 +67,8 @@ final class CoachSync {
         }
         deviceName = defaults.string(forKey: Keys.device)
         lastSuccess = defaults.object(forKey: Keys.lastSuccess) as? Date
+        planRev = defaults.integer(forKey: Keys.planRev)
+        planNote = defaults.string(forKey: Keys.planNote) ?? ""
         pending = state.outbox.count
         isPaired = Keychain.token != nil
         status = isPaired ? .idle : .off
@@ -80,6 +87,7 @@ final class CoachSync {
         }
         retryDelay = 2
         scheduleReconcile()
+        Task { await refreshPlan() }
     }
 
     /// Background: stop the timer and try to finish sending before iOS suspends us.
@@ -134,6 +142,7 @@ final class CoachSync {
         status = .idle
         retryDelay = 2
         scheduleReconcile()
+        await refreshPlan()
     }
 
     func disconnect() {
@@ -147,11 +156,38 @@ final class CoachSync {
         deviceName = nil
         lastSuccess = nil
         status = .off
+        if let context = container?.mainContext { CoachPlanApply.detach(in: context) }
+        planRev = 0
+        planNote = ""
+        defaults.removeObject(forKey: Keys.planRev)
+        defaults.removeObject(forKey: Keys.planNote)
     }
 
     func syncNow() {
         retryDelay = 2
         scheduleReconcile()
+        Task { await refreshPlan() }
+    }
+
+    // MARK: Coach plan (server -> app)
+
+    /// Applies the coach's newest plan when its rev differs from the one already applied.
+    /// Runs on launch, on every return to the foreground, after pairing and on "Send now".
+    func refreshPlan() async {
+        guard let token = Keychain.token, let base = SyncEngine.normalizeServer(serverText),
+              let context = container?.mainContext else { return }
+        var req = URLRequest(url: base.appendingPathComponent("api/plan"), timeoutInterval: 15)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let result = try? await URLSession.shared.data(for: req) else { return }
+        let (data, resp) = result
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 401 { status = .needsPairing; return }
+        guard code == 200, let r = try? CoachPlanResponse.decode(data), let plan = r.plan, r.rev != planRev else { return }
+        CoachPlanApply.apply(plan, in: context)
+        planRev = r.rev
+        planNote = plan.note
+        defaults.set(planRev, forKey: Keys.planRev)
+        defaults.set(planNote, forKey: Keys.planNote)
     }
 
     // MARK: Reconcile + flush

@@ -38,6 +38,8 @@ final class WorkoutTemplate {
     var name: String = ""
     var position: Int = 0
     var createdAt: Date = Date()
+    /// Non-empty = managed by the coach's published plan (stable plan key). Replaced on each plan update.
+    var coachKey: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \TemplateItem.template)
     var items: [TemplateItem]? = []
@@ -62,6 +64,11 @@ final class TemplateItem {
     var repMin: Int = 6
     var repMax: Int = 10
     var restSeconds: Int = 120
+    // Coach's target for this exercise (from a published plan); nil/empty = none.
+    var targetWeight: Double?
+    var targetReps: Int?
+    var targetRIR: Int?
+    var targetNote: String = ""
     var exercise: Exercise?
     var template: WorkoutTemplate?
 
@@ -110,6 +117,11 @@ final class SessionItem {
     var repMin: Int = 6
     var repMax: Int = 10
     var restSeconds: Int = 120
+    // Coach's target for this exercise (from a published plan); nil/empty = none.
+    var targetWeight: Double?
+    var targetReps: Int?
+    var targetRIR: Int?
+    var targetNote: String = ""
     var exercise: Exercise?
     var session: WorkoutSession?
 
@@ -153,6 +165,26 @@ final class LoggedSet {
 
     var value: SetValue {
         SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)
+    }
+}
+
+extension TemplateItem {
+    var coachTargetText: String? {
+        Format.coachTarget(weight: targetWeight, reps: targetReps, rir: targetRIR, note: targetNote)
+    }
+
+    func clearTarget() {
+        targetWeight = nil; targetReps = nil; targetRIR = nil; targetNote = ""
+    }
+}
+
+extension SessionItem {
+    var coachTargetText: String? {
+        Format.coachTarget(weight: targetWeight, reps: targetReps, rir: targetRIR, note: targetNote)
+    }
+
+    func clearTarget() {
+        targetWeight = nil; targetReps = nil; targetRIR = nil; targetNote = ""
     }
 }
 

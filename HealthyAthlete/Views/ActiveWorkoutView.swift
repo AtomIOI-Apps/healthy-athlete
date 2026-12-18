@@ -237,6 +237,14 @@ private struct ExerciseSection<MenuContent: View>: View {
                 }
             }
 
+            if let target = item.coachTargetText {
+                Label(target, systemImage: "person.fill.checkmark")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("coachTarget-\(item.displayName)")
+            }
+
             if let lastItem, let date = lastItem.session?.startedAt {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Last time · \(date.formatted(.relative(presentation: .named)))")

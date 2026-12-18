@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import AthleteKit
 
 /// Sample data for `-demo` launches (UI tests / CI screenshots). Never touches the real store.
 @MainActor
@@ -34,6 +35,20 @@ enum DemoData {
             item.template = lower
         }
 
+        // A coach-published plan (what CoachPlanApply produces).
+        CoachPlanApply.apply(CoachPlan(note: "Week of Dec 21", templates: [
+            CoachTemplate(key: "mon-full-upper", name: "Mon · Full Upper", items: [
+                CoachPlanItem(exercise: "Bench Press", sets: 3, repMin: 6, repMax: 10, restSeconds: 180,
+                              target: CoachTarget(weight: 190, reps: 8, rir: 1)),
+                CoachPlanItem(exercise: "chest-supported row", sets: 3, repMin: 8, repMax: 12, restSeconds: 120,
+                              target: CoachTarget(weight: 145, reps: 10, rir: 2, note: "pause at the top")),
+            ]),
+            CoachTemplate(key: "wed-leg-pull", name: "Wed · Leg Pull", items: [
+                CoachPlanItem(exercise: "Trap Bar Deadlift", sets: 2, repMin: 5, repMax: 8, restSeconds: 180,
+                              target: CoachTarget(weight: 325, reps: 7, rir: 2)),
+            ]),
+        ]), in: context)
+
         // Two finished Upper A sessions, a week apart.
         for daysAgo in [-10.0, -3.0] {
             let start = Date().addingTimeInterval(daysAgo * 86_400)
@@ -65,6 +80,7 @@ enum DemoData {
         let active = WorkoutActions.start(template: upper, in: context)
         active.startedAt = Date().addingTimeInterval(-9 * 60)
         if let first = active.orderedItems.first {
+            first.targetWeight = 190; first.targetReps = 8; first.targetRIR = 1
             let warm = LoggedSet(weight: 95, reps: 10, rir: nil, isWarmup: true, completedAt: Date().addingTimeInterval(-6 * 60))
             let work = LoggedSet(weight: 185, reps: 10, rir: 1, isWarmup: false, completedAt: Date().addingTimeInterval(-95))
             context.insert(warm); warm.item = first

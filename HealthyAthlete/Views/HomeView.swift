@@ -29,8 +29,27 @@ struct HomeView: View {
                     }
                 }
 
+                if !coachTemplates.isEmpty {
+                    Section {
+                        ForEach(coachTemplates) { template in
+                            TemplateRow(template: template) { start(template) }
+                                .swipeActions(edge: .trailing) {
+                                    Button { editingTemplate = template } label: {
+                                        Label("Edit", systemImage: "pencil")
+                                    }
+                                }
+                        }
+                    } header: {
+                        Label("From Coach", systemImage: "person.fill.checkmark")
+                            .accessibilityIdentifier("fromCoach")
+                    } footer: {
+                        Text(sync.planNote.isEmpty ? "Updated by your coach. Their next update replaces any edits here."
+                             : "\(sync.planNote) · Updated by your coach. Their next update replaces any edits here.")
+                    }
+                }
+
                 Section {
-                    ForEach(templates) { template in
+                    ForEach(userTemplates) { template in
                         TemplateRow(template: template) { start(template) }
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) { context.delete(template); try? context.save() } label: {
@@ -47,7 +66,7 @@ struct HomeView: View {
                     .onMove(perform: move)
 
                     Button {
-                        let t = WorkoutTemplate(name: "New Workout", position: templates.count)
+                        let t = WorkoutTemplate(name: "New Workout", position: userTemplates.count)
                         context.insert(t)
                         try? context.save()
                         editingTemplate = t
@@ -111,8 +130,11 @@ struct HomeView: View {
         showWorkout = true
     }
 
+    private var coachTemplates: [WorkoutTemplate] { templates.filter { !$0.coachKey.isEmpty } }
+    private var userTemplates: [WorkoutTemplate] { templates.filter { $0.coachKey.isEmpty } }
+
     private func move(from source: IndexSet, to destination: Int) {
-        var ordered = templates
+        var ordered = userTemplates
         ordered.move(fromOffsets: source, toOffset: destination)
         for (i, t) in ordered.enumerated() { t.position = i }
         try? context.save()

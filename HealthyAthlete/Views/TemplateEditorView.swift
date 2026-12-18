@@ -35,7 +35,8 @@ struct TemplateEditorView: View {
             } header: {
                 Text("Exercises")
             } footer: {
-                Text("Tap an exercise to set its sets, rep range and rest.")
+                Text(template.coachKey.isEmpty ? "Tap an exercise to set its sets, rep range and rest."
+                     : "From your coach. Edits here last until their next plan update.")
             }
         }
         .navigationTitle("Edit template")
@@ -66,7 +67,8 @@ struct TemplateEditorView: View {
 
     private func summary(_ item: TemplateItem) -> String {
         let range = item.repMin == item.repMax ? "\(item.repMin)" : "\(item.repMin)–\(item.repMax)"
-        return "\(item.targetSets) × \(range) · rest \(Format.duration(TimeInterval(item.restSeconds)))"
+        let base = "\(item.targetSets) × \(range) · rest \(Format.duration(TimeInterval(item.restSeconds)))"
+        return item.coachTargetText.map { "\(base) · \($0)" } ?? base
     }
 
     private func delete(at offsets: IndexSet) {

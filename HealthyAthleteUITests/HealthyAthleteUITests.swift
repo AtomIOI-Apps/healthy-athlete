@@ -44,6 +44,22 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("05-exercise-detail")
     }
 
+    func testCoachPlanShowsOnHomeAndTargetInWorkout() {
+        let app = launch()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mon · Full Upper"].exists, "coach template listed")
+        XCTAssertTrue(app.staticTexts["Wed · Leg Pull"].exists)
+        XCTAssertTrue(app.staticTexts["Upper A"].exists, "own templates untouched")
+        let resume = app.descendants(matching: .any)["resumeWorkout"]
+        resume.tap()
+        let target = app.descendants(matching: .any)["coachTarget-Bench Press"]
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        XCTAssertEqual(target.label, "Coach: 190×8 @1")
+        snap("09-coach-target")
+        app.buttons["closeWorkout"].tap()
+        snap("10-home-from-coach")
+    }
+
     func testCoachSyncScreen() {
         let app = launch()
         XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 10))

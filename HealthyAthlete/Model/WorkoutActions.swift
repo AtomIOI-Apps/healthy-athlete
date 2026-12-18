@@ -15,6 +15,10 @@ enum WorkoutActions {
         for (index, t) in (template?.orderedItems ?? []).enumerated() {
             let item = SessionItem(position: index, exercise: t.exercise, targetSets: t.targetSets,
                                    repMin: t.repMin, repMax: t.repMax, restSeconds: t.restSeconds)
+            item.targetWeight = t.targetWeight
+            item.targetReps = t.targetReps
+            item.targetRIR = t.targetRIR
+            item.targetNote = t.targetNote
             context.insert(item)
             item.session = session
         }
@@ -115,6 +119,7 @@ enum WorkoutActions {
                 if item.exercise?.id != p.exerciseID, let ex = exercise(p.exerciseID, context) {
                     item.exercise = ex
                     item.exerciseName = ex.name
+                    item.clearTarget()  // the coach's target was for the old exercise
                 }
             } else {
                 let item = SessionItem(position: index, exercise: exercise(p.exerciseID, context),
@@ -155,7 +160,10 @@ enum WorkoutActions {
                 item.repMin = p.repMin
                 item.repMax = p.repMax
                 item.restSeconds = p.restSeconds
-                if item.exercise?.id != p.exerciseID { item.exercise = exercise(p.exerciseID, context) }
+                if item.exercise?.id != p.exerciseID {
+                    item.exercise = exercise(p.exerciseID, context)
+                    item.clearTarget()
+                }
             } else {
                 let item = TemplateItem(position: index, exercise: exercise(p.exerciseID, context),
                                         targetSets: p.targetSets, repMin: p.repMin, repMax: p.repMax,
