@@ -44,6 +44,21 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("05-exercise-detail")
     }
 
+    func testCoachSyncScreen() {
+        let app = launch()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 10))
+        app.buttons["coachSync"].tap()
+        let server = app.textFields["syncServer"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["syncConnect"].isEnabled, "needs a server and an 8-character code")
+        server.tap()
+        server.typeText("sync.example.com")
+        app.textFields["syncCode"].tap()
+        app.textFields["syncCode"].typeText("ABCD-EFGH")
+        XCTAssertTrue(app.buttons["syncConnect"].isEnabled)
+        snap("08-coach-sync")
+    }
+
     func testLoggingASetAddsARowAndUpdatesLastSet() {
         let app = launch()
         let resume = app.descendants(matching: .any)["resumeWorkout"]

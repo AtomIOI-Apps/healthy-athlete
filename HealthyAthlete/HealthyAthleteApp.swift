@@ -6,7 +6,9 @@ import UserNotifications
 @main
 struct HealthyAthleteApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     private let container: ModelContainer
+    private let sync = CoachSync.shared
 
     init() {
         // `-demo` (used by UI tests and screenshots): throwaway in-memory store with sample data.
@@ -18,7 +20,11 @@ struct HealthyAthleteApp: App {
         } catch {
             fatalError("Could not open the database: \(error)")
         }
-        if demo { DemoData.seed(container.mainContext) }
+        if demo {
+            DemoData.seed(container.mainContext)
+        } else {
+            CoachSync.shared.start(container: container)  // stays idle until paired
+        }
     }
 
     var body: some Scene {
@@ -26,8 +32,16 @@ struct HealthyAthleteApp: App {
             RootView()
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
+                .environment(sync)
         }
         .modelContainer(container)
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: sync.appBecameActive()
+            case .background: sync.appEnteredBackground()
+            default: break
+            }
+        }
     }
 }
 

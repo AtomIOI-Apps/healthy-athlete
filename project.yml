@@ -38,6 +38,10 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSupportsIndirectInputEvents: true
         ITSAppUsesNonExemptEncryption: false
+        # Coach sync: allow a plain-http server on the home network (public servers use https).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Sends your logged sets to your coach's server on your home network.
         LSRequiresIPhoneOS: true
     settings:
       base:

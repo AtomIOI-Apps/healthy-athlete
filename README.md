@@ -65,6 +65,10 @@ Built entirely on GitHub-hosted macOS runners; signing material lives only in Gi
 Required repository secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (App Store Connect API key, Admin role, base64 of the `.p8`) and `APPLE_TEAM_ID`. The App Store Connect app record must exist for bundle ID `com.juanbenavides.healthyathlete`.
 
 ## Data
-- Stored on the device only (SwiftData, `cloudKitDatabase: .none`). Deleting the app deletes the data.
+- Stored on the device (SwiftData, `cloudKitDatabase: .none`). Deleting the app deletes the data.
+- **Optional live sync (Home → cloud button → Coach sync).** Off until you pair with a one-time code from a companion server. After that, every save is mirrored there within about a second, so a coach can follow along mid-workout. Covered: all exercises, plus workouts started after pairing (no backfill).
+  - Design: `CoachSync` never needs calls from screens. After every SwiftData `didSave` (plus a 20 s timer while the app is open), it snapshots everything in scope. `AthleteKit/SyncEngine` diffs that against a ledger of what was already queued: new or changed records become upserts, and vanished ones become tombstones. Ops go to an outbox file (Application Support/`coach-sync.json`) that coalesces repeat edits of the same record and flushes in batches of ≤500, with 2→60 s backoff. Going to the background requests extra time to finish sending.
+  - Wire format: `POST /api/ops {"ops":[{kind, id, updated_at (epoch ms, strictly increasing), deleted, data}]}`, with a Bearer device token stored in the Keychain (after-first-unlock, this device only). Field names are pinned by `SyncTests`.
+  - Plain `http://` is allowed only for local-network servers (ATS `NSAllowsLocalNetworking`).
 - Models follow CloudKit's rules, so iCloud sync / sharing can be turned on later without a rewrite.
 - Deleting an exercise keeps its history: session items keep a name snapshot.

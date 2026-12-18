@@ -10,6 +10,8 @@ struct HomeView: View {
     @Query(sort: \WorkoutTemplate.position) private var templates: [WorkoutTemplate]
     @State private var editingTemplate: WorkoutTemplate?
     @State private var confirmReplace: WorkoutTemplate??
+    @State private var showSync = false
+    @Environment(CoachSync.self) private var sync
 
     var body: some View {
         NavigationStack {
@@ -67,6 +69,16 @@ struct HomeView: View {
                 }
             }
             .navigationTitle("Healthy Athlete")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSync = true } label: { Image(systemName: sync.toolbarSymbol) }
+                        .accessibilityLabel("Coach sync")
+                        .accessibilityIdentifier("coachSync")
+                }
+            }
+            .sheet(isPresented: $showSync) {
+                NavigationStack { CoachSyncView() }
+            }
             .sheet(item: $editingTemplate) { template in
                 NavigationStack { TemplateEditorView(template: template) }
             }
