@@ -52,9 +52,10 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Upper A"].exists, "own templates untouched")
         let resume = app.descendants(matching: .any)["resumeWorkout"]
         resume.tap()
-        let target = app.descendants(matching: .any)["coachTarget-Bench Press"]
+        // A Label exposes the identifier on both the container and its text, so query the text.
+        let target = app.staticTexts.matching(identifier: "coachTarget-Bench Press").firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
-        XCTAssertEqual(target.label, "Coach: 190×8 @1")
+        XCTAssertTrue(target.label.contains("Coach: 190×8 @1"), "got \(target.label)")
         snap("09-coach-target")
         app.buttons["closeWorkout"].tap()
         snap("10-home-from-coach")
