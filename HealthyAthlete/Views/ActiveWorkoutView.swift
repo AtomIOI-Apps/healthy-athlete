@@ -241,7 +241,7 @@ private struct ExerciseSection<MenuContent: View>: View {
                 Label(target, systemImage: "person.fill.checkmark")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.accent)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)  // coach notes run up to ~100 chars; never truncate
                     .accessibilityIdentifier("coachTarget-\(item.displayName)")
             }
 

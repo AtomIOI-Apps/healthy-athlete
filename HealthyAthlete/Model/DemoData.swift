@@ -39,7 +39,7 @@ enum DemoData {
         CoachPlanApply.apply(CoachPlan(note: "Week of Dec 21", templates: [
             CoachTemplate(key: "mon-full-upper", name: "Mon · Full Upper", items: [
                 CoachPlanItem(exercise: "Bench Press", sets: 3, repMin: 6, repMax: 10, restSeconds: 180,
-                              target: CoachTarget(weight: 190, reps: 8, rir: 1)),
+                              target: CoachTarget(weight: 190, reps: 8, rir: 1, note: "Top set. Then 180-185 x 7-8 @1-2. Rack at first form break")),
                 CoachPlanItem(exercise: "chest-supported row", sets: 3, repMin: 8, repMax: 12, restSeconds: 120,
                               target: CoachTarget(weight: 145, reps: 10, rir: 2, note: "pause at the top")),
             ]),
@@ -81,6 +81,7 @@ enum DemoData {
         active.startedAt = Date().addingTimeInterval(-9 * 60)
         if let first = active.orderedItems.first {
             first.targetWeight = 190; first.targetReps = 8; first.targetRIR = 1
+            first.targetNote = "Top set. Then 180-185 x 7-8 @1-2. Rack at first form break"
             let warm = LoggedSet(weight: 95, reps: 10, rir: nil, isWarmup: true, completedAt: Date().addingTimeInterval(-6 * 60))
             let work = LoggedSet(weight: 185, reps: 10, rir: 1, isWarmup: false, completedAt: Date().addingTimeInterval(-95))
             context.insert(warm); warm.item = first
