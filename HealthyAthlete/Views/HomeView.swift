@@ -219,7 +219,7 @@ struct LiveWorkoutCard: View {
                     if let rest = Rest.state(lastSetAt: lastSet?.completedAt, targetSeconds: lastSet?.restSeconds, now: ctx.date) {
                         Text(rest.isDone ? "Last set \(Format.duration(rest.elapsed)) ago" : "Rest \(Format.duration(rest.remaining ?? 0))")
                             .font(.number(.subheadline))
-                            .foregroundStyle(rest.isDone ? Theme.done : Theme.accent)
+                            .foregroundStyle(Theme.accent)
                     } else {
                         Text("No sets logged yet").font(.subheadline).foregroundStyle(.secondary)
                     }
