@@ -25,6 +25,13 @@ struct ExerciseCard<MenuContent: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(highlighted: isCurrent)
+        .overlay {
+            // The folded overview still shows where the logger is.
+            if isCurrent && !isOpen {
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1.5)
+            }
+        }
     }
 
     // MARK: Folded
@@ -35,7 +42,7 @@ struct ExerciseCard<MenuContent: View>: View {
                 SetRing(done: item.workingSetCount, target: item.targetSets)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayName)
-                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .font(.system(.body, weight: .semibold))
                         .foregroundStyle(item.isFinished ? .secondary : .primary)
                         .lineLimit(1)
                     Text(foldedSummary)
@@ -80,7 +87,7 @@ struct ExerciseCard<MenuContent: View>: View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.displayName)
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(.title3, weight: .bold))
                 Text("\(item.workingSetCount)/\(item.targetSets) sets · \(item.repRangeText) reps · rest \(Format.duration(TimeInterval(item.restSeconds)))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -302,7 +309,7 @@ private struct PlannedSetRow: View {
         HStack(spacing: 12) {
             SetBadge(number: number, tint: isNext ? Theme.accent : .secondary.opacity(0.6), filled: false)
             Text(isNext ? "Up next" : "–")
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(isNext ? Theme.accent : .secondary)
             Spacer(minLength: 8)
             if let lastTime {

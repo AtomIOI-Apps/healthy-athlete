@@ -33,13 +33,14 @@ struct HistoryView: View {
                     }
                 }
             }
-            .themedList()
+            .themedList(Theme.history)
             .overlay {
                 if sessions.isEmpty {
                     ContentUnavailableView("No workouts yet", systemImage: "calendar",
                                            description: Text("Finished workouts show up here."))
                 }
             }
+            .headerProminence(.increased)
             .navigationTitle("History")
         }
     }
@@ -66,7 +67,7 @@ private struct SessionRow: View {
             }
             .frame(width: 42)
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.name).font(.system(.headline, design: .rounded, weight: .bold))
+                Text(session.name).font(.system(.headline, weight: .bold))
                 Text("\(duration) · \(sets.count) \(sets.count == 1 ? "set" : "sets") · \(Int(Format.volume(sets)).formatted()) lb")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -105,7 +106,7 @@ struct SessionDetailView: View {
                 }
             }
         }
-        .themedList()
+        .themedList(Theme.history)
         .navigationTitle(session.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editingSet) { set in EditSetView(set: set) }
@@ -138,7 +139,7 @@ struct ExerciseListView: View {
                     try? context.save()
                 }
             }
-            .themedList()
+            .themedList(Theme.exercises)
             .overlay {
                 if exercises.isEmpty {
                     ContentUnavailableView("No exercises yet", systemImage: "dumbbell",
@@ -149,6 +150,7 @@ struct ExerciseListView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { newName = ""; showNew = true } label: { Image(systemName: "plus") }
+                        .tint(.primary)
                         .accessibilityLabel("New exercise")
                 }
             }

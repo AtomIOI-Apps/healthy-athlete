@@ -39,7 +39,7 @@ struct TemplateEditorView: View {
                      : "From your coach. Edits here last until their next plan update.")
             }
         }
-        .themedList()
+        .sheetList()
         .navigationTitle("Edit template")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

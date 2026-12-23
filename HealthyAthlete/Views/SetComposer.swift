@@ -78,7 +78,7 @@ struct SetComposer: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(item.displayName)
-                .font(.system(.headline, design: .rounded, weight: .bold))
+                .font(.system(.headline, weight: .bold))
                 .accessibilityIdentifier("composerExercise")
             Text(setLabel)
                 .font(.subheadline)
@@ -114,9 +114,8 @@ struct SetComposer: View {
             Image(systemName: isWarmup ? "flame.fill" : "flame")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(isWarmup ? .black : .secondary)
-                .frame(width: 60, height: 56)
-                .background(isWarmup ? Theme.cue : Theme.raised,
-                            in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .frame(width: 56, height: 56)
+                .background(isWarmup ? Theme.cue : Theme.raised, in: Circle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("Warm-up set")

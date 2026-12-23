@@ -65,9 +65,9 @@ struct SetInputs: View {
                     .allowsHitTesting(false)
             }
             .background {
-                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(Theme.raised.opacity(0.55))
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(Color.white.opacity(0.06))
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(0.07))
+                    .fill(Color.white.opacity(0.10))
                     .frame(height: 46)
                     .padding(.horizontal, 5)
             }
@@ -156,8 +156,8 @@ struct NumberPad: View {
         .padding(.top, 26)
         .padding(.bottom, 8)
         .presentationDetents([.height(480)])
+        .presentationBackground(Theme.sheet)
         .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.card)
     }
 
     private func tile(_ tileField: Field, title: String, value: String) -> some View {
@@ -197,7 +197,7 @@ struct NumberPad: View {
             Text(text)
                 .font(.number(.title, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Theme.raised, in: Capsule())
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier(identifier)

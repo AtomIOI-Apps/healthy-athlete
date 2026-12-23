@@ -50,7 +50,7 @@ struct ExercisePickerView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .themedList()
+            .sheetList()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or create")
             .navigationTitle("Choose exercise")
             .navigationBarTitleDisplayMode(.inline)
@@ -87,7 +87,7 @@ struct TargetsEditor: View {
                     .onChange(of: repMax) { _, v in if repMin > v { repMin = v } }
                 Stepper("Rest: \(Format.duration(TimeInterval(restSeconds)))", value: $restSeconds, in: Limits.restSeconds, step: 15)
             }
-            .themedList()
+            .sheetList()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,6 +101,7 @@ struct TargetsEditor: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Theme.sheet)
     }
 }
 
@@ -133,7 +134,7 @@ struct EditSetView: View {
                     }
                 }
             }
-            .themedList()
+            .sheetList()
             .navigationTitle(set.item?.displayName ?? "Set")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -159,6 +160,7 @@ struct EditSetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.sheet)
     }
 }
 
@@ -194,8 +196,8 @@ struct NextTimeNoteSheet: View {
         .padding(20)
         .padding(.top, 8)
         .presentationDetents([.height(270)])
+        .presentationBackground(Theme.sheet)
         .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.card)
         .onAppear {
             text = exercise.nextTimeNote
             isFocused = true
@@ -268,7 +270,7 @@ struct ExerciseDetailView: View {
                 }
             }
         }
-        .themedList()
+        .themedList(Theme.exercises)
         .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

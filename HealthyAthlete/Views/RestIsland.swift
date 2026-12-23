@@ -67,10 +67,10 @@ struct RestIsland: View {
             }
         }
         .padding(8)
-        .background {
+        .background(alignment: .leading) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
-                    Theme.raised
+                    Color.clear
                     (isResting ? Theme.accent : Theme.done)
                         .opacity(0.2)
                         .frame(width: geometry.size.width * (isResting ? 1 - rest.progress : 1))
@@ -80,6 +80,7 @@ struct RestIsland: View {
             }
             .clipShape(Capsule())
         }
+        .floatingGlass(in: Capsule())
     }
 
     private func adjustButton(_ title: String, identifier: String, delta: Int) -> some View {

@@ -4,17 +4,22 @@ import AthleteKit
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.55, blue: 0.15)
     static let done = Color(red: 0.30, green: 0.85, blue: 0.48)
+    /// The wash behind workouts. Redder than the accent, which turns brown over black.
+    static let ember = Color(red: 1.0, green: 0.34, blue: 0.16)
+    static let history = Color(red: 0.48, green: 0.42, blue: 1.0)
+    static let exercises = Color(red: 0.20, green: 0.72, blue: 0.78)
     static let record = Color(red: 1.0, green: 0.82, blue: 0.30)
     static let cue = Color(red: 1.0, green: 0.84, blue: 0.40)
     static let note = Color(red: 0.45, green: 0.83, blue: 0.98)
 
-    static let background = Color(red: 0.035, green: 0.035, blue: 0.045)
-    static let card = Color(red: 0.095, green: 0.095, blue: 0.11)
-    static let raised = Color(red: 0.16, green: 0.16, blue: 0.18)
-    static let hairline = Color.white.opacity(0.07)
+    /// Fills sit on the color wash, so they're see-through rather than gray.
+    static let card = Color.white.opacity(0.09)
+    static let raised = Color.white.opacity(0.12)
+    /// Half-height sheets are solid, so the bright controls behind them don't show through.
+    static let sheet = Color(red: 0.11, green: 0.11, blue: 0.12)
 
-    static let cardRadius: CGFloat = 22
-    static let controlRadius: CGFloat = 16
+    static let cardRadius: CGFloat = 26
+    static let controlRadius: CGFloat = 18
     static let spring = Animation.spring(response: 0.36, dampingFraction: 0.82)
 }
 
@@ -25,18 +30,85 @@ extension Font {
     }
 }
 
-extension View {
-    func card(highlighted: Bool = false) -> some View {
-        background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .strokeBorder(highlighted ? Theme.accent.opacity(0.45) : Theme.hairline)
+/// Black with a soft wash of color at the top. Each tab has its own hue.
+struct ColorWash: View {
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            Color.black
+            GeometryReader { geometry in
+                let size = max(geometry.size.width, 1)
+                RadialGradient(colors: [tint.opacity(0.55), .clear], center: UnitPoint(x: 0.1, y: 0),
+                               startRadius: 0, endRadius: size * 1.05)
+                RadialGradient(colors: [tint.opacity(0.4), .clear], center: UnitPoint(x: 1, y: 0.02),
+                               startRadius: 0, endRadius: size * 0.8)
+                    .hueRotation(.degrees(-28))
             }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Content cards are plain fills. Glass is kept for what floats above them.
+    func card(highlighted: Bool = false) -> some View {
+        background(highlighted ? Theme.raised : Theme.card,
+                   in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
-    /// The app's look for system lists and forms. Apply to the List or Form itself.
-    func themedList() -> some View {
-        scrollContentBackground(.hidden).background(Theme.background)
+    /// The app's look for a tab's list. Apply to the List or Form itself.
+    func themedList(_ tint: Color = Theme.ember) -> some View {
+        scrollContentBackground(.hidden).background { ColorWash(tint: tint) }
+    }
+
+    /// For lists in sheets, which bring their own background.
+    func sheetList() -> some View { scrollContentBackground(.hidden) }
+
+    /// Liquid Glass on iOS 26 and later, a blur before that. Only for controls that float over content.
+    @ViewBuilder
+    func floatingGlass(in shape: some InsettableShape) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay { shape.strokeBorder(.white.opacity(0.1)) }
+        }
+    }
+
+    /// Pins a floating bar to the bottom; iOS 26 also softens the content scrolling under it.
+    @ViewBuilder
+    func floatingBottomBar<Bar: View>(@ViewBuilder content: () -> Bar) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .bottom, spacing: 0, content: content)
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0, content: content)
+        }
+    }
+
+    /// The tinted main action in a navigation bar.
+    @ViewBuilder
+    func prominentBarButton() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            bold()
+        }
+    }
+}
+
+/// Lets neighboring glass shapes render together; does nothing before iOS 26.
+struct GlassGroup<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
     }
 }
 
@@ -56,10 +128,10 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.title3, design: .rounded, weight: .bold))
+            .font(.system(.title3, weight: .semibold))
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .background(Theme.accent.gradient, in: Capsule())
             .opacity(isEnabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .brightness(configuration.isPressed ? -0.08 : 0)
