@@ -124,6 +124,91 @@ final class SyncTests: XCTestCase {
         }
     }
 
+    /// Sends everything the way `CoachSync.flush` does, to a server that refuses `bad`.
+    private func drain(_ st: inout SyncState, refusing bad: Set<UUID>) -> (accepted: [SyncOp], requests: Int) {
+        var sizer = SyncBatchSizer(), accepted: [SyncOp] = [], requests = 0
+        while !st.outbox.isEmpty, requests < 1000 {
+            let batch = SyncEngine.nextBatch(st, max: sizer.limit)
+            requests += 1
+            if batch.contains(where: { bad.contains($0.id) }) {
+                if sizer.refused(batchCount: batch.count) { SyncEngine.setAside(batch[0], reason: "bad", state: &st) }
+            } else {
+                SyncEngine.acknowledge(batch, state: &st)
+                sizer.accepted()
+                accepted += batch
+            }
+        }
+        return (accepted, requests)
+    }
+
+    func testRefusedOpsAreSetAsideAndTheRestGoOut() {
+        let ids = (0..<700).map { _ in UUID() }
+        let records = ids.map { SyncRecord.exercise(id: $0, name: "x", pinnedCue: "", nextTimeNote: "") }
+        var st = SyncState()
+        SyncEngine.reconcile(records, state: &st, now: t0)
+        let result = drain(&st, refusing: [ids[0], ids[333], ids[699]])
+        XCTAssertEqual(result.accepted.count, 697)
+        XCTAssertEqual(Set(st.rejected.map(\.op.id)), [ids[0], ids[333], ids[699]])
+        XCTAssertLessThan(result.requests, 100)
+        XCTAssertEqual(SyncEngine.reconcile(records, state: &st, now: t0), 0, "not queued again until edited or retried")
+    }
+
+    func testRetryRejectedQueuesThemAgain() {
+        var st = SyncState()
+        SyncEngine.reconcile(workout(), state: &st, now: t0)
+        _ = drain(&st, refusing: [set2])
+        XCTAssertEqual(st.rejected.map(\.reason), ["bad"])
+        SyncEngine.retryRejected(&st)
+        XCTAssertEqual(st.outbox.map(\.id), [set2])
+        XCTAssertTrue(st.rejected.isEmpty)
+    }
+
+    func testEditReplacesRejectedOp() {
+        var st = SyncState()
+        SyncEngine.reconcile(workout(), state: &st, now: t0)
+        _ = drain(&st, refusing: [set2])
+        SyncEngine.reconcile(workout(reps2: 9), state: &st, now: t0)
+        XCTAssertTrue(st.rejected.isEmpty)
+        XCTAssertEqual(st.outbox.map(\.id), [set2])
+    }
+
+    func testSetAsideKeepsOpReplacedInFlight() {
+        var st = SyncState()
+        SyncEngine.reconcile(workout(), state: &st, now: t0)
+        let old = st.outbox.first { $0.id == set2 }!
+        SyncEngine.reconcile(workout(reps2: 9), state: &st, now: t0)
+        SyncEngine.setAside(old, reason: "bad", state: &st)
+        XCTAssertTrue(st.rejected.isEmpty)
+        XCTAssertEqual(st.outbox.first { $0.id == set2 }?.data["reps"], .int(9))
+    }
+
+    func testOnlyContentErrorsCountAsRefusals() {
+        for code in [400, 413, 422] { XCTAssertTrue(SyncEngine.isRefusal(status: code)) }
+        for code in [0, 200, 401, 403, 404, 429, 500, 502, 503] { XCTAssertFalse(SyncEngine.isRefusal(status: code)) }
+    }
+
+    func testMarkAllForResendKeepsQueueAndNoticesDeletions() {
+        var st = SyncState()
+        SyncEngine.reconcile(workout(), state: &st, now: t0)
+        SyncEngine.acknowledge(SyncEngine.nextBatch(st), state: &st)
+        SyncEngine.reconcile(workout(reps2: 9), state: &st, now: t0)  // edited, not sent yet
+        SyncEngine.markAllForResend(&st)
+        XCTAssertEqual(st.outbox.map(\.id), [set2], "pending op kept")
+        // set2 is deleted before the next snapshot: everything else is re-sent, set2 becomes a tombstone.
+        SyncEngine.reconcile(workout(includeSet2: false), state: &st, now: t0)
+        XCTAssertEqual(st.outbox.filter { !$0.deleted }.map(\.kind), [.exercise, .session, .item, .set])
+        XCTAssertEqual(st.outbox.filter(\.deleted).map(\.id), [set2])
+    }
+
+    func testStateFromOlderBuildStillLoads() throws {
+        var st = SyncState()
+        SyncEngine.reconcile(workout(), state: &st, now: t0)
+        var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(st)) as? [String: Any])
+        obj["rejected"] = nil  // the field didn't exist before
+        let old = try JSONSerialization.data(withJSONObject: obj)
+        XCTAssertEqual(try JSONDecoder().decode(SyncState.self, from: old), st)
+    }
+
     func testNormalizeServer() {
         XCTAssertEqual(SyncEngine.normalizeServer(" sync.example.com/ ")?.absoluteString, "https://sync.example.com")
         XCTAssertEqual(SyncEngine.normalizeServer("http://10.0.0.5:9190")?.absoluteString, "http://10.0.0.5:9190")

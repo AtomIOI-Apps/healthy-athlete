@@ -36,7 +36,7 @@ enum DemoData {
         }
 
         // A coach-published plan (what CoachPlanApply produces).
-        CoachPlanApply.apply(CoachPlan(note: "Week of Dec 21", templates: [
+        try? CoachPlanApply.apply(CoachPlan(note: "Week of Dec 21", templates: [
             CoachTemplate(key: "mon-full-upper", name: "Mon · Full Upper", items: [
                 CoachPlanItem(exercise: "Bench Press", sets: 3, repMin: 6, repMax: 10, restSeconds: 180,
                               target: CoachTarget(weight: 190, reps: 8, rir: 1, note: "Top set. Then 180-185 x 7-8 @1-2. Rack at first form break")),
