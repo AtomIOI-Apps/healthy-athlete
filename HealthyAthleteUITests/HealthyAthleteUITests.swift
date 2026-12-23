@@ -42,6 +42,9 @@ final class HealthyAthleteUITests: XCTestCase {
         app.tabBars.buttons["Exercises"].tap()
         snap("17-exercises")
         app.staticTexts["Bench Press"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinnedCueField"].firstMatch.waitForExistence(timeout: 5))
+        // The screen exists before its push animation ends.
+        Thread.sleep(forTimeInterval: 1)
         snap("05-exercise-detail")
     }
 

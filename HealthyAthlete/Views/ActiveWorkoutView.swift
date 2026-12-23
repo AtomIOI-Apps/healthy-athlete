@@ -90,7 +90,7 @@ struct ActiveWorkoutView: View {
                         TimelineView(.periodic(from: .now, by: 1)) { ctx in
                             Text("\(Format.duration(ctx.date.timeIntervalSince(session.startedAt))) · \(session.plannedSetsDone)/\(session.plannedSetCount) sets")
                                 .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.white.opacity(0.75))
                         }
                     }
                 }
@@ -175,7 +175,7 @@ struct ActiveWorkoutView: View {
 
     /// Orange while you rest, green when it's time to lift, readable from across the room.
     private var washTint: Color {
-        session.lastSet == nil || isResting ? Theme.accent : Theme.done
+        session.lastSet == nil || isResting ? Theme.ember : Theme.done
     }
 
     private func followRest() async {
@@ -207,6 +207,13 @@ struct ActiveWorkoutView: View {
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
+            .background {
+                // Fades the list out, so no text shows between the rest bar and the logger.
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
             // The wheels need a fixed height, so very large text sizes stop growing here.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
@@ -367,6 +374,7 @@ private struct FinishSheet: View {
         .padding(20)
         .padding(.top, 10)
         .presentationDetents([.height(390)])
+        .presentationBackground(Theme.sheet)
         .presentationDragIndicator(.visible)
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard workout", role: .destructive, action: onDiscard)

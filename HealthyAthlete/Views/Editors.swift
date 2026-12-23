@@ -101,6 +101,7 @@ struct TargetsEditor: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Theme.sheet)
     }
 }
 
@@ -159,6 +160,7 @@ struct EditSetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.sheet)
     }
 }
 
@@ -194,6 +196,7 @@ struct NextTimeNoteSheet: View {
         .padding(20)
         .padding(.top, 8)
         .presentationDetents([.height(270)])
+        .presentationBackground(Theme.sheet)
         .presentationDragIndicator(.visible)
         .onAppear {
             text = exercise.nextTimeNote

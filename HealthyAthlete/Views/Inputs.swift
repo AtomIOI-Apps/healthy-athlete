@@ -156,6 +156,7 @@ struct NumberPad: View {
         .padding(.top, 26)
         .padding(.bottom, 8)
         .presentationDetents([.height(480)])
+        .presentationBackground(Theme.sheet)
         .presentationDragIndicator(.visible)
     }
 

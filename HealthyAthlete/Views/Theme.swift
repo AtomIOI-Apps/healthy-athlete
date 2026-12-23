@@ -4,6 +4,8 @@ import AthleteKit
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.55, blue: 0.15)
     static let done = Color(red: 0.30, green: 0.85, blue: 0.48)
+    /// The wash behind workouts. Redder than the accent, which turns brown over black.
+    static let ember = Color(red: 1.0, green: 0.34, blue: 0.16)
     static let history = Color(red: 0.48, green: 0.42, blue: 1.0)
     static let exercises = Color(red: 0.20, green: 0.72, blue: 0.78)
     static let record = Color(red: 1.0, green: 0.82, blue: 0.30)
@@ -13,6 +15,8 @@ enum Theme {
     /// Fills sit on the color wash, so they're see-through rather than gray.
     static let card = Color.white.opacity(0.09)
     static let raised = Color.white.opacity(0.12)
+    /// Half-height sheets are solid, so the bright controls behind them don't show through.
+    static let sheet = Color(red: 0.11, green: 0.11, blue: 0.12)
 
     static let cardRadius: CGFloat = 26
     static let controlRadius: CGFloat = 18
@@ -55,7 +59,7 @@ extension View {
     }
 
     /// The app's look for a tab's list. Apply to the List or Form itself.
-    func themedList(_ tint: Color = Theme.accent) -> some View {
+    func themedList(_ tint: Color = Theme.ember) -> some View {
         scrollContentBackground(.hidden).background { ColorWash(tint: tint) }
     }
 
