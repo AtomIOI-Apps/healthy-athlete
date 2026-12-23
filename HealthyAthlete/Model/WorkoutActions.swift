@@ -102,6 +102,13 @@ enum WorkoutActions {
 
     // MARK: History
 
+    /// The numbers to start from for the exercise's next working set.
+    static func suggestion(for item: SessionItem) -> SetSuggestion {
+        let lastTime = lastPerformance(of: item.exercise, excluding: item.session)?.orderedSets.map(\.value) ?? []
+        return Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
+                                  target: item.target)
+    }
+
     /// Last finished session's sets for this exercise, excluding the current session.
     static func lastPerformance(of exercise: Exercise?, excluding session: WorkoutSession?) -> SessionItem? {
         guard let exercise else { return nil }

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """CI helper: make sure the app's bundle ID is registered with Apple and print the Team ID.
 
-  python3 ci/asc_setup.py <bundle_id> "<App Name>"
+  python3 ci/asc_setup.py <bundle_id> "<App Name>" [--extension]
+
+--extension: the ID belongs to an app extension, which has no App Store record of its own.
 
 Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (App Store Connect API key .p8).
 Prints the Team ID on stdout (everything else goes to stderr). Uses only the
@@ -68,7 +70,7 @@ def main():
         item = call("POST", "/v1/bundleIds", body={"data": {"type": "bundleIds", "attributes": {
             "identifier": bundle_id, "name": name, "platform": "IOS"}}})["data"]
         print(f"Registered bundle ID {bundle_id}", file=sys.stderr)
-    apps = call("GET", "/v1/apps", {"filter[bundleId]": bundle_id}).get("data", [])
+    apps = "--extension" in sys.argv or call("GET", "/v1/apps", {"filter[bundleId]": bundle_id}).get("data", [])
     if not apps:
         print(f"::warning::No App Store Connect app record for {bundle_id} yet; the upload will fail until it exists.",
               file=sys.stderr)

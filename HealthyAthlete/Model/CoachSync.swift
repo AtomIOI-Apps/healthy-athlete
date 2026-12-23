@@ -107,6 +107,11 @@ final class CoachSync {
     func appEnteredBackground() {
         timer?.invalidate()
         timer = nil
+        sendInBackground()
+    }
+
+    /// Asks iOS for time to send what's pending before it suspends the app.
+    func sendInBackground() {
         guard container != nil, isPaired else { return }
         var bg: UIBackgroundTaskIdentifier = .invalid
         bg = UIApplication.shared.beginBackgroundTask(withName: "coach-sync") {

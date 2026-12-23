@@ -14,7 +14,7 @@ struct ActiveWorkoutView: View {
     @Binding var isPresented: Bool
 
     @Environment(\.modelContext) private var context
-    @State private var focusedItemID: UUID?
+    @Environment(LiveWorkout.self) private var live
     @State private var pendingEdit: PendingEdit?
     @State private var swapItem: SessionItem?
     @State private var targetsItem: SessionItem?
@@ -26,17 +26,10 @@ struct ActiveWorkoutView: View {
     /// The list of every exercise, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
-    @State private var preset: SetPreset?
-    /// The numbers on the wheels. Kept here so they survive a look at the list.
-    @State private var draft = SetDraft()
 
     private var items: [SessionItem] { session.orderedItems }
 
-    /// The exercise that's open: the one you tapped, else whatever is next.
-    /// nil once every planned set is done.
-    private var activeItem: SessionItem? {
-        items.first { $0.id == focusedItemID } ?? WorkoutActions.upNext(in: session)
-    }
+    private var activeItem: SessionItem? { live.activeItem(in: session) }
 
     var body: some View {
         NavigationStack {
@@ -108,7 +101,7 @@ struct ActiveWorkoutView: View {
                 ExercisePickerView(excluded: Set(items.compactMap { $0.exercise?.id })) { exercise in
                     let new = PlanItem(exerciseID: exercise.id, restSeconds: exercise.defaultRestSeconds)
                     request(PendingEdit(title: "Add \(exercise.name)", edits: [.add(new, after: nil)]))
-                    focusedItemID = new.id
+                    live.focusedItemID = new.id
                 }
             }
             .sheet(item: $swapItem) { item in
@@ -152,7 +145,7 @@ struct ActiveWorkoutView: View {
                     onFold: toggleOverview,
                     onEditSet: { editingSet = $0 },
                     onNote: { noteExercise = $0 },
-                    onUseTarget: { preset = $0 },
+                    onUseTarget: { live.draft.use(item.target) },
                     menu: { menu(for: item) }
                 )
                 .id(item.id)
@@ -187,11 +180,7 @@ struct ActiveWorkoutView: View {
     private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 34, style: .continuous) }
 
     private func logger(_ item: SessionItem) -> some View {
-        let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
-            .orderedSets.map(\.value) ?? []
-        return SetComposer(item: item, lastTime: lastSets, preset: preset, draft: $draft) { weight, reps, rir, isWarmup in
-            log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
-        }
+        SetComposer(item: item) { log(on: item) }
     }
 
     // MARK: Every exercise
@@ -258,7 +247,7 @@ struct ActiveWorkoutView: View {
     private func open(_ item: SessionItem) {
         Haptics.tap()
         withAnimation(Theme.spring) {
-            focusedItemID = item.id
+            live.focusedItemID = item.id
             showsOverview = false
         }
     }
@@ -268,11 +257,9 @@ struct ActiveWorkoutView: View {
         withAnimation(Theme.spring) { showsOverview.toggle() }
     }
 
-    private func log(on item: SessionItem, weight: Double, reps: Int, rir: Int, isWarmup: Bool) {
+    private func log(on item: SessionItem) {
         withAnimation(Theme.spring) {
-            let set = WorkoutActions.logSet(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, in: context)
-            // Stay until the exercise is done, then move on to whatever is next.
-            focusedItemID = item.isFinished && !isWarmup ? nil : item.id
+            let set = live.log(on: item, in: context)
             let sets = item.orderedSets
             let record = Strength.recordIndex(today: sets.map(\.value),
                                               prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))

@@ -131,8 +131,3 @@ extension Date {
     /// "6:42 PM" in the user's locale.
     var clockTime: String { formatted(date: .omitted, time: .shortened) }
 }
-
-extension SessionItem {
-    var repRangeText: String { repMin == repMax ? "\(repMin)" : "\(repMin)–\(repMax)" }
-    var targetText: String { "\(targetSets) × \(repRangeText)" }
-}

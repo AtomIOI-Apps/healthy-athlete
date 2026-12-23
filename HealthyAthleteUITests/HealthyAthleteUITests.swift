@@ -299,4 +299,75 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
         snap("12-coach-sync-scrolled")
     }
+
+    // MARK: Live Activity
+
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// The bench press of the demo workout: set 2 of 3, 185×8, resting.
+    private func launchWithLiveActivity() -> XCUIApplication {
+        let app = launch(["-demo-live-activity"])
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)  // it starts shortly after launch
+        return app
+    }
+
+    /// One more rep, log it, and check that the app has the set.
+    private func logOneMoreRep(in app: XCUIApplication, snapping name: String) {
+        let more = springboard.buttons["More reps"].firstMatch
+        // The waits are long because CI's Macs sometimes stall for a minute.
+        XCTAssertTrue(more.waitForExistence(timeout: 60), "no Live Activity: \(springboard.debugDescription)")
+        snap("\(name)-1")
+        more.tap()
+        XCTAssertTrue(springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH '9' AND label CONTAINS 'REPS'")).firstMatch
+            .waitForExistence(timeout: 90), "shows the new reps")
+        snap("\(name)-2-more-reps")
+        springboard.buttons["Log set"].firstMatch.tap()
+        XCTAssertTrue(springboard.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH 'Set 3 of 3'")).firstMatch
+            .waitForExistence(timeout: 90), "moves on to the next set")
+        snap("\(name)-3-logged")
+
+        app.activate()
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        let logged = app.buttons["set-2"]
+        XCTAssertTrue(logged.waitForExistence(timeout: 5), "logged without opening the app")
+        XCTAssertTrue(logged.label.contains("185 × 9"), "got \(logged.label)")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 3 of 3")
+
+        // Finishing takes the activity away, so it doesn't show up in other screenshots.
+        app.buttons["finishWorkout"].tap()
+        app.buttons["confirmFinish"].tap()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(springboard.buttons["Log set"].waitForNonExistence(timeout: 5))
+    }
+
+    func testLoggingFromTheLockScreen() {
+        let app = launchWithLiveActivity()
+        let lockButton = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(lockButton)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(lockButton)  // wakes the screen
+        // iOS asks once, under the first activity on the Lock Screen.
+        let allow = springboard.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) {
+            snap("21-lock-screen-0-ask")
+            allow.tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        logOneMoreRep(in: app, snapping: "21-lock-screen")
+    }
+
+    func testLoggingFromTheDynamicIsland() {
+        let app = launchWithLiveActivity()
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 15)
+        snap("22-island-0-compact")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        logOneMoreRep(in: app, snapping: "22-island")
+    }
 }
