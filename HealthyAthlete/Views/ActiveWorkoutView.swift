@@ -26,6 +26,7 @@ struct ActiveWorkoutView: View {
     /// The list of every exercise, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
+    @State private var platesItem: SessionItem?
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -97,6 +98,9 @@ struct ActiveWorkoutView: View {
                 }
             }
             .sheet(item: $noteExercise) { NextTimeNoteSheet(exercise: $0) }
+            .sheet(item: $platesItem) { item in
+                if let exercise = item.exercise { PlateSheet(item: item, exercise: exercise) }
+            }
             .sheet(isPresented: $showAddExercise) {
                 ExercisePickerView(excluded: Set(items.compactMap { $0.exercise?.id })) { exercise in
                     let new = PlanItem(exerciseID: exercise.id, restSeconds: exercise.defaultRestSeconds)
@@ -180,7 +184,10 @@ struct ActiveWorkoutView: View {
     private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 34, style: .continuous) }
 
     private func logger(_ item: SessionItem) -> some View {
-        SetComposer(item: item) { log(on: item) }
+        SetComposer(item: item, onLog: { log(on: item) }, onPlates: {
+            Haptics.tap()
+            platesItem = item
+        })
     }
 
     // MARK: Every exercise
@@ -280,6 +287,7 @@ struct ActiveWorkoutView: View {
             }
             .disabled(item.targetSets <= 1)
             Button { targetsItem = item } label: { Label("Reps & rest…", systemImage: "slider.horizontal.3") }
+            Button { platesItem = item } label: { Label("Plates…", systemImage: "circle.circle") }
             Button { notesExercise = item.exercise } label: { Label("Notes & history…", systemImage: "note.text") }
             Divider()
             Button { swapItem = item } label: { Label("Swap exercise…", systemImage: "arrow.left.arrow.right") }

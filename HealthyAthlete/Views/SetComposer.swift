@@ -6,6 +6,7 @@ import AthleteKit
 struct SetComposer: View {
     let item: SessionItem
     let onLog: () -> Void
+    let onPlates: () -> Void
 
     @Environment(LiveWorkout.self) private var live
 
@@ -28,6 +29,9 @@ struct SetComposer: View {
             header
             SetInputs(weight: weight, reps: reps, rir: rir,
                       increment: item.exercise?.weightIncrement ?? 5, maxHeight: 200)
+            if let setup = item.exercise?.plateSetup {
+                PlateRow(weight: draft.weight, setup: setup, action: onPlates)
+            }
             HStack(spacing: 8) {
                 warmupButton
                 Button(action: onLog) {

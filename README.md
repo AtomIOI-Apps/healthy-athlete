@@ -14,6 +14,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | One panel for the set you're on: plan, today's sets, rest timer, logger. The other exercises are a tap away | `ActiveWorkoutView`, `ExerciseCard` |
 | One-tap set logging, prefilled from today's previous set / last time / the coach's target | `SetComposer` + `AthleteKit/Prefill` |
 | Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
+| Plate calculator on exercises loaded with plates (told by name, or set per exercise): what goes on each side for the weight on the wheel, using the plates you have. Also on the Live Activity | `PlateViews`, `AthleteKit/Plates` |
 | Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |
 | Finishing an exercise opens the next one | `AthleteKit/NextUp` |
 | Last time's sets beside today's, set by set | `ExerciseCard` |

@@ -16,6 +16,12 @@ final class Exercise {
     var nextTimeNoteWrittenAt: Date?
     var defaultRestSeconds: Int = 120
     var weightIncrement: Double = 5
+    /// Whether to work out plates for it; nil = go by the name. See `plateSetup`.
+    var usesPlates: Bool?
+    /// The bar or sled; nil = the usual one for the name.
+    var barWeight: Double?
+    /// 2 = both ends of a bar, 1 = one stack; nil = go by the name.
+    var plateSides: Int?
     var createdAt: Date = Date()
 
     @Relationship(deleteRule: .nullify, inverse: \TemplateItem.exercise)
@@ -174,6 +180,19 @@ final class LoggedSet {
 
     var value: SetValue {
         SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)
+    }
+}
+
+extension Exercise {
+    /// How it's loaded with plates; nil when it isn't.
+    var plateSetup: PlateSetup? {
+        usesPlates ?? (PlateSetup.guess(from: name) != nil) ? plateDefaults : nil
+    }
+
+    /// The setup it has, or would have with plates turned on.
+    var plateDefaults: PlateSetup {
+        let guess = PlateSetup.guess(from: name) ?? PlateSetup()
+        return PlateSetup(base: barWeight ?? guess.base, sides: plateSides ?? guess.sides)
     }
 }
 

@@ -165,13 +165,21 @@ final class LiveWorkout {
         }
     }
 
+    private func plates(for item: SessionItem) -> String? {
+        guard let setup = item.exercise?.plateSetup else { return nil }
+        let match = Plates.match(draft.weight, setup: setup, available: PlateRack.available)
+        guard match.isExact, let load = match.below, !load.perSide.isEmpty else { return nil }
+        return load.shortText
+    }
+
     private func state(of session: WorkoutSession) -> WorkoutActivityAttributes.ContentState {
         let item = activeItem(in: session)
         if let item { prefill(for: item) }
         return .init(
             next: item.map {
                 .init(exercise: $0.displayName, setLabel: $0.nextSetLabel(isWarmup: draft.isWarmup),
-                      lastTime: draft.isWarmup ? nil : WorkoutActions.suggestion(for: $0).lastTimeSameSet.map(Format.set))
+                      lastTime: draft.isWarmup ? nil : WorkoutActions.suggestion(for: $0).lastTimeSameSet.map(Format.set),
+                      plates: plates(for: $0))
             },
             rest: session.lastSet.map {
                 .init(start: $0.completedAt, end: $0.completedAt.addingTimeInterval(TimeInterval($0.restSeconds)))
