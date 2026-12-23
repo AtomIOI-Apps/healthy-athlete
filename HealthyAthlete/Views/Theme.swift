@@ -6,10 +6,10 @@ enum Theme {
     static let accent = Color(red: 0.46, green: 0.93, blue: 0.74)
     /// Leaf green, for finished sets and exercises.
     static let done = Color(red: 0.45, green: 0.82, blue: 0.36)
-    /// The washes: forest behind workouts, sea green for history, moss for exercises.
+    /// The washes: forest behind workouts, sea green for history, fern for exercises.
     static let forest = Color(red: 0.08, green: 0.62, blue: 0.40)
     static let history = Color(red: 0.08, green: 0.58, blue: 0.62)
-    static let exercises = Color(red: 0.36, green: 0.62, blue: 0.20)
+    static let exercises = Color(red: 0.18, green: 0.64, blue: 0.24)
     static let record = Color(red: 1.0, green: 0.82, blue: 0.30)
     static let cue = Color(red: 1.0, green: 0.84, blue: 0.40)
     static let note = Color(red: 0.45, green: 0.83, blue: 0.98)
