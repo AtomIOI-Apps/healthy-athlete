@@ -173,9 +173,9 @@ struct ActiveWorkoutView: View {
         session.lastSet.map { $0.completedAt.addingTimeInterval(TimeInterval($0.restSeconds)) }
     }
 
-    /// Orange while you rest, green when it's time to lift, readable from across the room.
+    /// Dim forest while you rest, bright mint when it's time to lift, readable from across the room.
     private var washTint: Color {
-        session.lastSet == nil || isResting ? Theme.ember : Theme.done
+        session.lastSet == nil || isResting ? Theme.forest : Theme.accent
     }
 
     private func followRest() async {

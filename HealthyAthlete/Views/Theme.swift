@@ -2,12 +2,14 @@ import SwiftUI
 import AthleteKit
 
 enum Theme {
-    static let accent = Color(red: 1.0, green: 0.55, blue: 0.15)
-    static let done = Color(red: 0.30, green: 0.85, blue: 0.48)
-    /// The wash behind workouts. Redder than the accent, which turns brown over black.
-    static let ember = Color(red: 1.0, green: 0.34, blue: 0.16)
-    static let history = Color(red: 0.48, green: 0.42, blue: 1.0)
-    static let exercises = Color(red: 0.20, green: 0.72, blue: 0.78)
+    /// Mint: buttons, the current set, anything to act on. Text on top of it is black.
+    static let accent = Color(red: 0.46, green: 0.93, blue: 0.74)
+    /// Leaf green, for finished sets and exercises.
+    static let done = Color(red: 0.45, green: 0.82, blue: 0.36)
+    /// The washes: forest behind workouts, sea green for history, fern for exercises.
+    static let forest = Color(red: 0.08, green: 0.62, blue: 0.40)
+    static let history = Color(red: 0.08, green: 0.58, blue: 0.62)
+    static let exercises = Color(red: 0.18, green: 0.64, blue: 0.24)
     static let record = Color(red: 1.0, green: 0.82, blue: 0.30)
     static let cue = Color(red: 1.0, green: 0.84, blue: 0.40)
     static let note = Color(red: 0.45, green: 0.83, blue: 0.98)
@@ -59,7 +61,7 @@ extension View {
     }
 
     /// The app's look for a tab's list. Apply to the List or Form itself.
-    func themedList(_ tint: Color = Theme.ember) -> some View {
+    func themedList(_ tint: Color = Theme.forest) -> some View {
         scrollContentBackground(.hidden).background { ColorWash(tint: tint) }
     }
 

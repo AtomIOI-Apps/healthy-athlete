@@ -93,7 +93,10 @@ struct WorkoutAccessory: View {
         if let rest = Rest.state(lastSetAt: last?.completedAt, targetSeconds: last?.restSeconds, now: now) {
             Text(rest.isDone ? "Ready" : Format.duration(rest.remaining ?? 0))
                 .font(.number(.headline))
-                .foregroundStyle(rest.isDone ? Theme.done : Theme.accent)
+                .foregroundStyle(rest.isDone ? Color.black : Theme.accent)
+                .padding(.horizontal, rest.isDone ? 10 : 0)
+                .padding(.vertical, 3)
+                .background(rest.isDone ? Theme.accent : Color.clear, in: Capsule())
         } else {
             Text(Format.duration(now.timeIntervalSince(session.startedAt)))
                 .font(.number(.headline))
