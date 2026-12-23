@@ -26,11 +26,12 @@ on:
       runner:
         description: Which Mac to use (try the other one when GitHub has none free)
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
 
 concurrency:
-  group: ios-${{ github.ref }}
+  # Manual runs on different Macs may wait side by side.
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true   # newest push wins; superseded builds are cancelled
 
 env:
