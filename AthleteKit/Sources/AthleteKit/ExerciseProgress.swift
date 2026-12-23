@@ -29,7 +29,7 @@ public struct ExerciseProgress: Equatable, Sendable {
             switch kind {
             case .bestSet: "Best set yet, was \(Format.plainSet(previous))"
             case .heaviest: "Heaviest yet, was \(Format.weight(previous.weight)) lb"
-            case .heaviestAndBest: "Heaviest and best set yet, was \(Format.plainSet(previous))"
+            case .heaviestAndBest: "Best and heaviest yet, was \(Format.plainSet(previous))"
             case .mostReps: "Most reps yet, was \(previous.reps)"
             }
         }

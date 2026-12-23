@@ -180,11 +180,15 @@ struct ProgressGraph: View {
         return (low - room)...(high + room)
     }
 
-    private var lastColor: Color { progress.records.isEmpty ? Theme.accent : Theme.record }
+    /// Gold when this is the graph's high. More weight for fewer reps can be a record and still a dip here.
+    private var lastColor: Color {
+        progress.records.contains { $0.kind != .heaviest } ? Theme.record : Theme.accent
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption).foregroundStyle(.secondary)
                 if let change = progress.change, let text = progress.changeText {
                     HStack(spacing: 5) {
                         if text != "Same as last time" {
@@ -196,7 +200,6 @@ struct ProgressGraph: View {
                     }
                     .font(.subheadline.weight(.semibold))
                 }
-                Text(title).font(.caption).foregroundStyle(.secondary)
             }
             chart.frame(height: 96)
             HStack {

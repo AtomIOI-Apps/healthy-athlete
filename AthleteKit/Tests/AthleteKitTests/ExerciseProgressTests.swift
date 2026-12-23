@@ -29,7 +29,7 @@ final class ExerciseProgressTests: XCTestCase {
         ]))
         XCTAssertEqual(progress.points.count, 2)
         XCTAssertEqual(progress.records.map(\.kind), [.heaviestAndBest])
-        XCTAssertEqual(progress.records.first?.detail, "Heaviest and best set yet, was 180 × 8")
+        XCTAssertEqual(progress.records.first?.detail, "Best and heaviest yet, was 180 × 8")
     }
 
     func testMoreRepsAtTheSameWeightIsABestSet() throws {

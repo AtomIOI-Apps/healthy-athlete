@@ -311,7 +311,7 @@ final class HealthyAthleteUITests: XCTestCase {
         let confirm = app.buttons["confirmFinish"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["2 new records"].exists)
-        XCTAssertTrue(app.staticTexts["Heaviest and best set yet, was 185 × 9"].exists)
+        XCTAssertTrue(app.staticTexts["Best and heaviest yet, was 185 × 9"].exists)
         XCTAssertTrue(app.staticTexts["Heaviest yet, was 60 lb"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["graph-Bench Press"].firstMatch.exists)
         Thread.sleep(forTimeInterval: 1)
