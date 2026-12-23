@@ -188,6 +188,18 @@ extension TemplateItem {
 }
 
 extension SessionItem {
+    var repRangeText: String { repMin == repMax ? "\(repMin)" : "\(repMin)–\(repMax)" }
+    var targetText: String { "\(targetSets) × \(repRangeText)" }
+
+    /// "Set 2 of 3" for the set you're about to do.
+    func nextSetLabel(isWarmup: Bool) -> String {
+        if isWarmup { return "Warm-up set" }
+        let next = workingSetCount + 1
+        return next > targetSets ? "Extra set" : "Set \(next) of \(targetSets)"
+    }
+
+    var target: CoachTarget { CoachTarget(weight: targetWeight, reps: targetReps, rir: targetRIR) }
+
     var coachTargetText: String? {
         Format.coachTarget(weight: targetWeight, reps: targetReps, rir: targetRIR, note: targetNote)
     }

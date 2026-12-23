@@ -110,6 +110,7 @@ jobs:
 
           # Registers the bundle ID if needed; Team ID comes from Apple unless set as a secret.
           TEAM=$(ASC_KEY_PATH="$KEY_PATH" python3 ci/asc_setup.py "$BUNDLE_ID" "$APP_NAME")
+          ASC_KEY_PATH="$KEY_PATH" python3 ci/asc_setup.py "$BUNDLE_ID.live" "$APP_NAME Live Activity" --extension
           APPLE_TEAM_ID="${APPLE_TEAM_ID:-$TEAM}"
           echo "Team ID: $APPLE_TEAM_ID"
           AUTH=(-allowProvisioningUpdates

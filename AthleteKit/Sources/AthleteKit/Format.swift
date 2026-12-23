@@ -19,9 +19,13 @@ public enum Format {
         "\(count) \(count == 1 ? "set" : "sets") logged"
     }
 
+    /// "185", or "BW" for bodyweight.
+    public static func load(_ value: Double) -> String {
+        value <= 0 ? "BW" : weight(value)
+    }
+
     public static func set(_ set: SetValue) -> String {
-        let load = set.weight <= 0 ? "BW" : weight(set.weight)
-        var text = "\(load)×\(set.reps)"
+        var text = "\(load(set.weight))×\(set.reps)"
         if let rir = set.rir { text += " @\(RIR.label(rir))" }
         return text
     }

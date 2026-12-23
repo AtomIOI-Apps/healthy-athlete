@@ -197,9 +197,11 @@ private struct TemplateRow: View {
 struct LiveWorkoutCard: View {
     let session: WorkoutSession
 
+    @Environment(LiveWorkout.self) private var live
+
     var body: some View {
         let lastSet = session.lastSet
-        let next = WorkoutActions.upNext(in: session)
+        let next = live.activeItem(in: session)
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
@@ -210,7 +212,7 @@ struct LiveWorkoutCard: View {
                         .foregroundStyle(.secondary)
                 }
                 if let next {
-                    Text("Next: \(next.displayName), set \(next.workingSetCount + 1) of \(next.targetSets)")
+                    Text("Next: \(next.displayName) · \(next.nextSetLabel(isWarmup: false))")
                         .font(.subheadline)
                 }
                 ProgressView(value: Double(session.plannedSetsDone), total: Double(max(1, session.plannedSetCount)))

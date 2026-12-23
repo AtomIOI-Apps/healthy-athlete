@@ -20,9 +20,10 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Pinned form cue (always shown) + one-time "next time" note | Exercise ⋯ → Notes & history |
 | Mid-workout edits (sets, reps/rest, swap, add, remove, reorder) → **Just today** or **Today + update template** | Exercise ⋯ menu |
 | Warm-up sets (excluded from "last time" and prefill) | Warm-up toggle |
+| Live Activity on the Lock Screen and in the Dynamic Island: change weight, reps and RIR, log the set, −15 / +15 rest, without unlocking | `HealthyAthleteLive`, `LiveWorkout`, `Shared/WorkoutActivity` |
 | History per session and per exercise, edit or delete any logged set | History / Exercises tabs |
 
-Planned next: Lock Screen Live Activity / Dynamic Island.
+Planned next: log a set by voice from the Live Activity ("6 reps at 145").
 
 ### Possible later: procedural exercise animations
 Idea from Repio ([thread](https://x.com/kostyabash/status/2126234542465863797)): instead of GIFs or videos, every exercise ships as a tiny motion file (1–3 KB of joint keyframes plus equipment), and the app draws a rotatable 3D mannequin at runtime. Repio fits 80 exercises in about 200 KB. Not scheduled.
@@ -45,6 +46,9 @@ HealthyAthlete/
   Model/WorkoutActions.swift  All workout writes (start/log/finish/edits)
   Model/DemoData.swift      Sample data for `-demo` launches (UI tests, screenshots)
   Views/                    SwiftUI screens
+  Model/LiveWorkout.swift   The open exercise and the next set's numbers, shared by the workout screen and the Live Activity
+HealthyAthleteLive/         Widget extension that draws the Live Activity
+Shared/                     The activity's data and its button intent, compiled into both
 HealthyAthleteUITests/      UI tests + screenshot tour (run in CI on the Simulator)
 .github/workflows/ios.yml   CI: unit tests → UI tests + screenshots → TestFlight upload
 ci/ExportOptions.plist      App Store Connect export settings

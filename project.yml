@@ -25,8 +25,10 @@ targets:
     platform: iOS
     sources:
       - path: HealthyAthlete
+      - path: Shared
     dependencies:
       - package: AthleteKit
+      - target: HealthyAthleteLive
     info:
       path: HealthyAthlete/Info.plist
       properties:
@@ -43,12 +45,39 @@ targets:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Sends your logged sets to your coach's server on your home network.
         LSRequiresIPhoneOS: true
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.juanbenavides.healthyathlete
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
+
+  # The Live Activity: the workout on the Lock Screen and in the Dynamic Island.
+  HealthyAthleteLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HealthyAthleteLive
+      - path: Shared
+      - path: HealthyAthlete/Views/Theme.swift
+    dependencies:
+      - package: AthleteKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: HealthyAthleteLive/Info.plist
+      properties:
+        CFBundleDisplayName: Healthy Athlete
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.juanbenavides.healthyathlete.live
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
 
   HealthyAthleteUITests:
     type: bundle.ui-testing

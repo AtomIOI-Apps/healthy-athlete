@@ -56,7 +56,7 @@ struct ExerciseCard<MenuContent: View>: View {
     let onFold: () -> Void
     let onEditSet: (LoggedSet) -> Void
     let onNote: (Exercise) -> Void
-    let onUseTarget: (SetPreset) -> Void
+    let onUseTarget: () -> Void
     @ViewBuilder let menu: () -> MenuContent
 
     @Environment(\.modelContext) private var context
@@ -173,7 +173,7 @@ struct ExerciseCard<MenuContent: View>: View {
     private func coachTarget(_ text: String) -> some View {
         Button {
             Haptics.tap()
-            onUseTarget(SetPreset(weight: item.targetWeight, reps: item.targetReps, rir: item.targetRIR))
+            onUseTarget()
         } label: {
             Label {
                 Text(text)

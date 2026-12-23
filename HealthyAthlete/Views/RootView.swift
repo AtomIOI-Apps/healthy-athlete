@@ -16,6 +16,10 @@ struct RootView: View {
             ExerciseListView()
                 .tabItem { Label("Exercises", systemImage: "list.bullet") }
         }
+        // Tapping the Live Activity opens the workout.
+        .onOpenURL { url in
+            if url == WorkoutActivityAttributes.openURL, !activeSessions.isEmpty { showWorkout = true }
+        }
         .workoutAccessory(activeSessions.first) { showWorkout = true }
         .fullScreenCover(isPresented: $showWorkout) {
             ZStack {
@@ -48,6 +52,8 @@ private extension View {
 struct WorkoutAccessory: View {
     let session: WorkoutSession
     let onOpen: () -> Void
+
+    @Environment(LiveWorkout.self) private var live
 
     static var isSupported: Bool {
         if #available(iOS 26.2, *) { true } else { false }
@@ -82,8 +88,8 @@ struct WorkoutAccessory: View {
     }
 
     private var nextText: String {
-        guard let next = WorkoutActions.upNext(in: session) else { return "Every planned set is done" }
-        return "\(next.displayName), set \(next.workingSetCount + 1) of \(next.targetSets)"
+        guard let next = live.activeItem(in: session) else { return "Every planned set is done" }
+        return "\(next.displayName) · \(next.nextSetLabel(isWarmup: false))"
     }
 
     /// Rest left, then "Ready"; the workout's length before the first set.

@@ -2,7 +2,7 @@ import Foundation
 
 /// A logged set as plain data. The app's SwiftData `LoggedSet` maps to this.
 /// Weight is always pounds. Weight 0 means bodyweight.
-public struct SetValue: Equatable, Hashable, Sendable {
+public struct SetValue: Codable, Hashable, Sendable {
     public var weight: Double
     public var reps: Int
     /// Reps in reserve, 0...RIR.max (RIR.max means "5+"). nil = not recorded.
