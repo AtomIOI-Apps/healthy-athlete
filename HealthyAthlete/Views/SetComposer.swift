@@ -9,66 +9,78 @@ struct SetPreset: Equatable {
     var rir: Int?
 }
 
+/// What's on the wheels, not logged yet.
+struct SetDraft {
+    /// The exercise these numbers are for; nil before the first prefill.
+    var itemID: UUID?
+    var weight: Double = 0
+    var reps: Int = 8
+    var rir: Int = Prefill.defaultRIR
+    var isWarmup = false
+    /// What the reps suggestion scales from when you change the weight.
+    var reference: SetValue?
+    /// Once you pick the reps yourself, changing the weight leaves them alone.
+    var pickedReps = false
+}
+
 /// The logger at the bottom of the workout, always under your thumb. Prefilled from today's
-/// previous set or last time, so most sets are one tap.
+/// previous set, last time or the coach's target, so most sets are one tap.
 struct SetComposer: View {
     let item: SessionItem
     let lastTime: [SetValue]
     let preset: SetPreset?
+    @Binding var draft: SetDraft
     let onLog: (_ weight: Double, _ reps: Int, _ rir: Int, _ isWarmup: Bool) -> Void
 
-    @State private var weight: Double = 0
-    @State private var reps: Int = 8
-    @State private var rir: Int = Prefill.defaultRIR
-    @State private var isWarmup = false
-    /// What the reps suggestion scales from when you change the weight.
-    @State private var reference: SetValue?
-    /// Once you pick the reps yourself, changing the weight leaves them alone.
-    @State private var pickedReps = false
-
     private var suggestion: SetSuggestion {
-        Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin)
+        Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
+                           target: CoachTarget(weight: item.targetWeight, reps: item.targetReps, rir: item.targetRIR))
     }
 
     private var weightBinding: Binding<Double> {
-        Binding(get: { weight }, set: { new in
-            weight = new
-            if !pickedReps, let reference, let suggested = Strength.reps(at: new, matching: reference) {
-                reps = suggested
+        Binding(get: { draft.weight }, set: { new in
+            var changed = draft
+            changed.weight = new
+            if !changed.pickedReps, let reference = changed.reference,
+               let suggested = Strength.reps(at: new, matching: reference) {
+                changed.reps = suggested
             }
+            draft = changed
         })
     }
 
     private var repsBinding: Binding<Int> {
-        Binding(get: { reps }, set: { reps = $0; pickedReps = true })
+        Binding(get: { draft.reps }, set: { new in
+            var changed = draft
+            changed.reps = new
+            changed.pickedReps = true
+            draft = changed
+        })
     }
 
     var body: some View {
         VStack(spacing: 10) {
             header
-            SetInputs(weight: weightBinding, reps: repsBinding, rir: $rir,
-                      increment: item.exercise?.weightIncrement ?? 5)
+            SetInputs(weight: weightBinding, reps: repsBinding, rir: $draft.rir,
+                      increment: item.exercise?.weightIncrement ?? 5, maxHeight: 200)
             HStack(spacing: 8) {
                 warmupButton
-                Button { onLog(weight, reps, rir, isWarmup) } label: {
+                Button { onLog(draft.weight, draft.reps, draft.rir, draft.isWarmup) } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark").font(.headline.weight(.heavy))
-                        Text(isWarmup ? "Log warm-up" : "Log set")
+                        Text(draft.isWarmup ? "Log warm-up" : "Log set")
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("logSet")
             }
         }
-        .onAppear(perform: applySuggestion)
-        .onChange(of: item.id) { _, _ in
-            isWarmup = false
-            applySuggestion()
-        }
+        .onAppear { if draft.itemID != item.id { startExercise() } }
+        .onChange(of: item.id) { _, _ in startExercise() }
         .onChange(of: item.sets?.count ?? 0) { _, _ in
             // After a warm-up, keep the values and stay in warm-up mode (you're ramping up).
             // After a working set, prefill the next one.
-            if !isWarmup { applySuggestion() }
+            if !draft.isWarmup { applySuggestion() }
         }
         .onChange(of: preset) { _, new in
             if let new { apply(new) }
@@ -77,17 +89,13 @@ struct SetComposer: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(item.displayName)
-                .font(.system(.headline, weight: .bold))
-                .accessibilityIdentifier("composerExercise")
             Text(setLabel)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.system(.headline, weight: .bold))
                 .contentTransition(.numericText())
                 .layoutPriority(1)
                 .accessibilityIdentifier("composerSet")
             Spacer(minLength: 8)
-            if !isWarmup, let beat = suggestion.lastTimeSameSet {
+            if !draft.isWarmup, let beat = suggestion.lastTimeSameSet {
                 Text("Last \(Format.set(beat))")
                     .font(.number(.subheadline))
                     .foregroundStyle(Theme.accent)
@@ -100,7 +108,7 @@ struct SetComposer: View {
     }
 
     private var setLabel: String {
-        if isWarmup { return "Warm-up set" }
+        if draft.isWarmup { return "Warm-up set" }
         let next = item.workingSetCount + 1
         return next > item.targetSets ? "Extra set" : "Set \(next) of \(item.targetSets)"
     }
@@ -108,36 +116,40 @@ struct SetComposer: View {
     private var warmupButton: some View {
         Button {
             Haptics.tap()
-            isWarmup.toggle()
-            if !isWarmup { applySuggestion() }
+            // Leaving warm-up mode goes back to the numbers for the next working set.
+            if draft.isWarmup { startExercise() } else { draft.isWarmup = true }
         } label: {
-            Image(systemName: isWarmup ? "flame.fill" : "flame")
+            Image(systemName: draft.isWarmup ? "flame.fill" : "flame")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(isWarmup ? .black : .secondary)
+                .foregroundStyle(draft.isWarmup ? .black : .secondary)
                 .frame(width: 56, height: 56)
-                .background(isWarmup ? Theme.cue : Theme.raised, in: Circle())
+                .background(draft.isWarmup ? Theme.cue : Theme.raised, in: Circle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("Warm-up set")
-        .accessibilityAddTraits(isWarmup ? .isSelected : [])
+        .accessibilityAddTraits(draft.isWarmup ? .isSelected : [])
         .accessibilityIdentifier("warmupToggle")
     }
 
+    private func startExercise() {
+        draft = suggested(isWarmup: false)
+    }
+
     private func applySuggestion() {
+        draft = suggested(isWarmup: draft.isWarmup)
+    }
+
+    private func suggested(isWarmup: Bool) -> SetDraft {
         let s = suggestion
-        weight = s.weight ?? 0
-        reps = s.reps
-        rir = s.rir
-        reference = s.weight.map { SetValue(weight: $0, reps: s.reps, rir: s.rir) }
-        pickedReps = false
+        return SetDraft(itemID: item.id, weight: s.weight ?? 0, reps: s.reps, rir: s.rir, isWarmup: isWarmup,
+                        reference: s.weight.map { SetValue(weight: $0, reps: s.reps, rir: s.rir) })
     }
 
     private func apply(_ preset: SetPreset) {
-        isWarmup = false
-        if let weight = preset.weight { self.weight = weight }
-        if let reps = preset.reps { self.reps = reps }
-        if let rir = preset.rir { self.rir = RIR.clamp(rir) }
-        reference = SetValue(weight: weight, reps: reps, rir: rir)
-        pickedReps = false
+        let weight = preset.weight ?? draft.weight
+        let reps = preset.reps ?? draft.reps
+        let rir = preset.rir.map(RIR.clamp) ?? draft.rir
+        draft = SetDraft(itemID: item.id, weight: weight, reps: reps, rir: rir,
+                         reference: SetValue(weight: weight, reps: reps, rir: rir))
     }
 }

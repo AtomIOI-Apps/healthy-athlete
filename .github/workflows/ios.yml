@@ -23,25 +23,27 @@ on:
         description: Run UI tests and export screenshots
         type: boolean
         default: false
-      ui_runner:
-        description: Mac for the UI tests (try the other one when GitHub has none free)
+      runner:
+        description: Which Mac to use (try the other one when GitHub has none free)
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
 
 concurrency:
-  group: ios-${{ github.ref }}
+  # Manual runs on different Macs may wait side by side.
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true   # newest push wins; superseded builds are cancelled
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  XCODEGEN_VERSION: "2.49.1"
 
 jobs:
   ship:
     name: Build → TestFlight
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight)
-    runs-on: macos-15   # macos-26 queue starved (capacity) on 2026-12-16; revisit
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 40
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -60,7 +62,12 @@ jobs:
 
       - name: Tools
         run: |
-          command -v xcodegen || brew install xcodegen
+          # The release build: Homebrew compiles XcodeGen from source on Intel, which takes 7 minutes.
+          if ! command -v xcodegen; then
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+            unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
           command -v xcbeautify || brew install xcbeautify
           xcodebuild -version
 
@@ -149,7 +156,7 @@ jobs:
       github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' && inputs.ui_tests) ||
       (github.event_name == 'push' && contains(github.event.head_commit.message, '[ui]'))
-    runs-on: ${{ inputs.ui_runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -160,7 +167,12 @@ jobs:
 
       - name: Tools
         run: |
-          command -v xcodegen || brew install xcodegen
+          # The release build: Homebrew compiles XcodeGen from source on Intel, which takes 7 minutes.
+          if ! command -v xcodegen; then
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+            unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
           command -v xcbeautify || brew install xcbeautify
 
       - name: AthleteKit unit tests

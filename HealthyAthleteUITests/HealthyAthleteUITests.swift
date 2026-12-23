@@ -32,9 +32,6 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
         snap("02-workout")
 
-        app.swipeUp()
-        snap("03-workout-scrolled")
-
         app.buttons["closeWorkout"].tap()
         app.tabBars.buttons["History"].tap()
         snap("04-history")
@@ -128,18 +125,21 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("06-after-logging")
     }
 
-    func testFinishingAnExerciseFoldsItAndOpensTheNext() {
+    func testFinishingAnExerciseOpensTheNext() {
         let app = openWorkout()
         app.buttons["logSet"].tap()
         XCTAssertTrue(app.buttons["set-2"].waitForExistence(timeout: 5))
         app.buttons["logSet"].tap()
 
-        let folded = app.buttons["open-Bench Press"]
-        XCTAssertTrue(folded.waitForExistence(timeout: 5), "bench folds once its 3 sets are done")
-        XCTAssertEqual(app.staticTexts["composerExercise"].label, "Chest-Supported Row")
+        XCTAssertTrue(app.staticTexts["plan-Chest-Supported Row"].waitForExistence(timeout: 5), "bench's 3 sets are done")
+        XCTAssertTrue(app.staticTexts["plan-Bench Press"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 1 of 3")
         snap("11-next-exercise")
 
-        folded.tap()
+        app.buttons["showWorkout"].tap()
+        let finished = app.buttons["open-Bench Press"]
+        XCTAssertTrue(finished.waitForExistence(timeout: 5))
+        finished.tap()
         XCTAssertTrue(app.buttons["set-3"].waitForExistence(timeout: 5), "a finished exercise opens again")
         XCTAssertEqual(app.staticTexts["composerSet"].label, "Extra set")
     }
@@ -195,13 +195,41 @@ final class HealthyAthleteUITests: XCTestCase {
         clock.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
     }
 
-    func testTappingTheTitleShowsTheWholeWorkout() {
+    func testOnlyTheCurrentExerciseShowsUntilYouAskForTheRest() {
         let app = openWorkout()
-        app.staticTexts["plan-Bench Press"].tap()
-        XCTAssertTrue(app.buttons["open-Bench Press"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["open-Lateral Raise"].exists)
-        XCTAssertTrue(app.buttons["logSet"].exists, "the logger stays")
+        XCTAssertEqual(app.staticTexts["currentExercise"].label, "Bench Press")
+        XCTAssertFalse(app.buttons["open-Chest-Supported Row"].exists, "other exercises stay out of the way")
+        let weight = wheel("weightWheel", in: app)
+        stepUp(weight)
+        assertValue(weight, "190")
+
+        app.buttons["showWorkout"].tap()
+        XCTAssertTrue(app.buttons["open-Lateral Raise"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["logSet"].waitForNonExistence(timeout: 5), "the list stands alone")
         snap("18-overview")
+
+        app.buttons["open-Bench Press"].tap()
+        XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-Lateral Raise"].waitForNonExistence(timeout: 5))
+        assertValue(weight, "190", "numbers you picked survive a look at the list")
+
+        app.staticTexts["plan-Bench Press"].tap()
+        XCTAssertTrue(app.buttons["open-Bench Press"].waitForExistence(timeout: 5), "tapping the title works too")
+    }
+
+    func testNewExerciseStartsAtTheCoachsNumbers() {
+        let app = launch()
+        let start = app.buttons["start-Wed · Leg Pull"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let replace = app.buttons["Finish it and start new"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.tap()
+
+        XCTAssertTrue(app.staticTexts["plan-Trap Bar Deadlift"].waitForExistence(timeout: 5))
+        assertValue(wheel("weightWheel", in: app), "325", "no history, so the coach's target")
+        assertValue(wheel("repsWheel", in: app), "7")
+        snap("03-first-set")
     }
 
     func testEditingASetAndLeavingANote() {

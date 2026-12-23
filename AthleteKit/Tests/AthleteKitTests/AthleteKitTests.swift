@@ -76,6 +76,27 @@ final class PrefillTests: XCTestCase {
         XCTAssertEqual(p, SetSuggestion(weight: nil, reps: 6, rir: 2, lastTimeSameSet: nil))
     }
 
+    func testNewExerciseStartsAtTheCoachsTarget() {
+        let target = CoachTarget(weight: 325, reps: 7, rir: 3)
+        let p = Prefill.suggestion(today: [], lastTime: [], targetRepMin: 5, target: target)
+        XCTAssertEqual(p, SetSuggestion(weight: 325, reps: 7, rir: 3, lastTimeSameSet: nil))
+
+        let warm = Prefill.suggestion(today: [s(135, 6, nil, warm: true)], lastTime: [], targetRepMin: 5, target: target)
+        XCTAssertEqual(warm.weight, 325, "a warm-up isn't a set to copy")
+
+        let second = Prefill.suggestion(today: [s(315, 6, 2)], lastTime: [], targetRepMin: 5, target: target)
+        XCTAssertEqual(second.weight, 315, "what you actually lifted wins")
+        XCTAssertEqual(second.reps, 6)
+    }
+
+    func testHistoryWinsOverTheCoachsTarget() {
+        let p = Prefill.suggestion(today: [], lastTime: [s(185, 9, 2)], targetRepMin: 6,
+                                   target: CoachTarget(weight: 190, reps: 8, rir: 1))
+        XCTAssertEqual(p.weight, 185)
+        XCTAssertEqual(p.reps, 9)
+        XCTAssertEqual(p.rir, 2)
+    }
+
     func testFirstSetCopiesLastTimeFirstWorkingSet() {
         let last = [s(95, 10, nil, warm: true), s(185, 9, 2), s(185, 8, 1)]
         let p = Prefill.suggestion(today: [], lastTime: last, targetRepMin: 6)

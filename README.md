@@ -10,10 +10,11 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Templates (exercises, sets × rep range, rest), reorder, edit | Workout tab → Templates |
 | Workout in progress above the tab bar on every tab (iOS 26.2+), or as a card on the Workout tab before that | `WorkoutAccessory`, `LiveWorkoutCard` |
 | Look: color wash per tab, Liquid Glass only on floating controls with a blur fallback before iOS 26 | `Theme` |
-| One-tap set logging, prefilled from today's previous set / last time, always at the bottom of the screen | `SetComposer` + `AthleteKit/Prefill` |
+| One panel for the set you're on: plan, today's sets, rest timer, logger. The other exercises are a tap away | `ActiveWorkoutView`, `ExerciseCard` |
+| One-tap set logging, prefilled from today's previous set / last time / the coach's target | `SetComposer` + `AthleteKit/Prefill` |
 | Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
 | Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |
-| Finished exercises fold to one line and the next one opens | `ExerciseCard`, `AthleteKit/NextUp` |
+| Finishing an exercise opens the next one | `AthleteKit/NextUp` |
 | Last time's sets beside today's, set by set | `ExerciseCard` |
 | Rest timer starts automatically, −15 / +15 / skip, last set's clock time, notification that names the next exercise | `RestIsland`, `RestNotifications` |
 | Pinned form cue (always shown) + one-time "next time" note | Exercise ⋯ → Notes & history |
@@ -44,6 +45,7 @@ HealthyAthlete/
   Model/WorkoutActions.swift  All workout writes (start/log/finish/edits)
   Model/DemoData.swift      Sample data for `-demo` launches (UI tests, screenshots)
   Views/                    SwiftUI screens
+HealthyAthleteTests/        tests that need UIKit, such as the wheels (run in CI on the Simulator)
 HealthyAthleteUITests/      UI tests + screenshot tour (run in CI on the Simulator)
 .github/workflows/ios.yml   CI: unit tests → UI tests + screenshots → TestFlight upload
 ci/ExportOptions.plist      App Store Connect export settings

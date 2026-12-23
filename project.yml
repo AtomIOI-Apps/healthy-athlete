@@ -63,14 +63,28 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: HealthyAthlete
 
+  HealthyAthleteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HealthyAthleteTests
+    dependencies:
+      - target: HealthyAthlete
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.juanbenavides.healthyathlete.tests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   HealthyAthlete:
     build:
       targets:
         HealthyAthlete: all
+        HealthyAthleteTests: [test]
         HealthyAthleteUITests: [test]
     test:
       targets:
+        - HealthyAthleteTests
         - HealthyAthleteUITests
     archive:
       config: Release

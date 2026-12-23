@@ -23,10 +23,12 @@ struct ActiveWorkoutView: View {
     @State private var showAddExercise = false
     @State private var showFinish = false
     @State private var isResting = true
-    /// Every exercise folded to one line, until you tap one.
+    /// The list of every exercise, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
     @State private var preset: SetPreset?
+    /// The numbers on the wheels. Kept here so they survive a look at the list.
+    @State private var draft = SetDraft()
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -36,45 +38,19 @@ struct ActiveWorkoutView: View {
         items.first { $0.id == focusedItemID } ?? WorkoutActions.upNext(in: session)
     }
 
-    /// Keeps the exercise above in view, so you see it fold and get its check.
-    private var scrollTarget: UUID? {
-        guard let index = items.firstIndex(where: { $0.id == activeItem?.id }) else { return nil }
-        return items[max(0, index - 1)].id
-    }
-
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(items) { item in
-                            ExerciseCard(
-                                item: item,
-                                session: session,
-                                isCurrent: item.id == activeItem?.id,
-                                isOpen: item.id == activeItem?.id && !showsOverview,
-                                onOpen: { open(item) },
-                                onFold: fold,
-                                onEditSet: { editingSet = $0 },
-                                onNote: { noteExercise = $0 },
-                                onUseTarget: { preset = $0 },
-                                menu: { menu(for: item) }
-                            )
-                            .id(item.id)
-                        }
-                        addExerciseButton
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                }
-                .onAppear { proxy.scrollTo(scrollTarget, anchor: .top) }
-                .onChange(of: activeItem?.id) { _, id in
-                    if id != nil { withAnimation(Theme.spring) { proxy.scrollTo(scrollTarget, anchor: .top) } }
-                    WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
+            ZStack {
+                if let item = activeItem, !showsOverview {
+                    focusPanel(item).transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    overview.transition(.opacity)
                 }
             }
             .background { ColorWash(tint: washTint).animation(.easeInOut(duration: 0.8), value: washTint) }
-            .floatingBottomBar { dock }
+            .onChange(of: activeItem?.id) { _, _ in
+                WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
+            }
             .task(id: restEnd) { await followRest() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -83,6 +59,14 @@ struct ActiveWorkoutView: View {
                         .tint(.primary)
                         .accessibilityLabel("Minimize")
                         .accessibilityIdentifier("closeWorkout")
+                }
+                if activeItem != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: toggleOverview) { Image(systemName: showsOverview ? "xmark" : "list.bullet") }
+                            .tint(.primary)
+                            .accessibilityLabel(showsOverview ? "Back to your set" : "All exercises")
+                            .accessibilityIdentifier("showWorkout")
+                    }
                 }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
@@ -155,6 +139,89 @@ struct ActiveWorkoutView: View {
         }
     }
 
+    // MARK: One exercise
+
+    /// Everything for the set you're on, in one panel: the plan, today's sets, the rest timer and the logger.
+    private func focusPanel(_ item: SessionItem) -> some View {
+        VStack(spacing: 12) {
+            // Stacked, so the finished exercise slides out while the next one slides in.
+            ZStack(alignment: .top) {
+                ExerciseCard(
+                    item: item,
+                    session: session,
+                    onFold: toggleOverview,
+                    onEditSet: { editingSet = $0 },
+                    onNote: { noteExercise = $0 },
+                    onUseTarget: { preset = $0 },
+                    menu: { menu(for: item) }
+                )
+                .id(item.id)
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                        removal: .move(edge: .leading).combined(with: .opacity)))
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+                .layoutPriority(-1)
+            VStack(spacing: 12) {
+                if let last = session.lastSet {
+                    RestIsland(lastSetAt: last.completedAt, restSeconds: last.restSeconds) { delta in
+                        WorkoutActions.adjustRest(by: delta, in: session, focus: activeItem, context: context)
+                    } onSkip: {
+                        WorkoutActions.skipRest(in: session, context: context)
+                    }
+                }
+                logger(item)
+            }
+            // The wheels need a fixed height, so very large text sizes stop growing here.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
+        .padding(14)
+        .background(Theme.card, in: panelShape)
+        .clipShape(panelShape)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        // The note sheet's keyboard would squeeze the panel behind it.
+        .ignoresSafeArea(.keyboard)
+    }
+
+    private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 34, style: .continuous) }
+
+    private func logger(_ item: SessionItem) -> some View {
+        let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
+            .orderedSets.map(\.value) ?? []
+        return SetComposer(item: item, lastTime: lastSets, preset: preset, draft: $draft) { weight, reps, rir, isWarmup in
+            log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
+        }
+    }
+
+    // MARK: Every exercise
+
+    private var overview: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                ForEach(items) { item in
+                    ExerciseRow(item: item, isCurrent: item.id == activeItem?.id,
+                                onOpen: { open(item) }, menu: { menu(for: item) })
+                }
+                addExerciseButton
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+        .floatingBottomBar {
+            if !items.isEmpty && activeItem == nil {
+                VStack(spacing: 10) {
+                    Text("Every planned set is done").font(.headline)
+                    Button("Finish workout") { showFinish = true }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
+                .padding(14)
+                .floatingGlass(in: panelShape)
+                .padding(.horizontal, 10)
+            }
+        }
+    }
+
     private var addExerciseButton: some View {
         Button { showAddExercise = true } label: {
             Label("Add exercise", systemImage: "plus")
@@ -183,57 +250,9 @@ struct ActiveWorkoutView: View {
         isResting = wait > 0
         guard wait > 0 else { return }
         try? await Task.sleep(for: .seconds(wait))
-        if !Task.isCancelled { isResting = false }
-    }
-
-    // MARK: Dock
-
-    @ViewBuilder
-    private var dock: some View {
-        if !items.isEmpty {
-            GlassGroup(spacing: 8) {
-                VStack(spacing: 8) {
-                    if let last = session.lastSet {
-                        RestIsland(lastSetAt: last.completedAt, restSeconds: last.restSeconds) { delta in
-                            WorkoutActions.adjustRest(by: delta, in: session, focus: activeItem, context: context)
-                        } onSkip: {
-                            WorkoutActions.skipRest(in: session, context: context)
-                        }
-                    }
-                    logger
-                        .padding(12)
-                        .floatingGlass(in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .background {
-                // Fades the list out, so no text shows between the rest bar and the logger.
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
-            // The wheels need a fixed height, so very large text sizes stop growing here.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        }
-    }
-
-    @ViewBuilder
-    private var logger: some View {
-        if let item = activeItem {
-            let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
-                .orderedSets.map(\.value) ?? []
-            SetComposer(item: item, lastTime: lastSets, preset: preset) { weight, reps, rir, isWarmup in
-                log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
-            }
-        } else {
-            VStack(spacing: 10) {
-                Text("Every planned set is done").font(.headline)
-                Button("Finish workout") { showFinish = true }
-                    .buttonStyle(PrimaryButtonStyle())
-            }
-        }
+        guard !Task.isCancelled else { return }
+        isResting = false
+        Haptics.restOver()
     }
 
     private func open(_ item: SessionItem) {
@@ -244,16 +263,15 @@ struct ActiveWorkoutView: View {
         }
     }
 
-    /// Folds the open exercise too; the logger stays on it.
-    private func fold() {
+    private func toggleOverview() {
         Haptics.tap()
-        withAnimation(Theme.spring) { showsOverview = true }
+        withAnimation(Theme.spring) { showsOverview.toggle() }
     }
 
     private func log(on item: SessionItem, weight: Double, reps: Int, rir: Int, isWarmup: Bool) {
         withAnimation(Theme.spring) {
             let set = WorkoutActions.logSet(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, in: context)
-            // Stay until the exercise is done, then fold it and open whatever is next.
+            // Stay until the exercise is done, then move on to whatever is next.
             focusedItemID = item.isFinished && !isWarmup ? nil : item.id
             let sets = item.orderedSets
             let record = Strength.recordIndex(today: sets.map(\.value),

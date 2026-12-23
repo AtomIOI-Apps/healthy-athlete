@@ -9,6 +9,8 @@ struct SetInputs: View {
     @Binding var reps: Int
     @Binding var rir: Int
     let increment: Double
+    /// Taller than 132 shows more of each wheel, where there's room.
+    var maxHeight: CGFloat = 132
 
     /// A weight between two steps that needs its own place on the wheel.
     @State private var offGridWeight: Double?
@@ -31,7 +33,7 @@ struct SetInputs: View {
                       label: RIR.label)
             }
         }
-        .frame(height: 132)
+        .frame(minHeight: 132, maxHeight: maxHeight)
         .onAppear { keepOffGrid(weight) }
         .onChange(of: weight) { _, new in keepOffGrid(new) }
         .sheet(item: $typing) { field in

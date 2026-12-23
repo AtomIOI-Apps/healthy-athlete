@@ -1,15 +1,13 @@
 import SwiftUI
 import AthleteKit
 
-/// The rest timer above the logger: time left, 15 seconds less or more, and skip.
+/// The rest timer between today's sets and the logger: time left, 15 seconds less or more, and skip.
 /// Once rest is over it lights up and keeps counting how long it's been since your last set.
 struct RestIsland: View {
     let lastSetAt: Date
     let restSeconds: Int
     let onAdjust: (Int) -> Void
     let onSkip: () -> Void
-
-    private var restEnd: Date { lastSetAt.addingTimeInterval(TimeInterval(restSeconds)) }
 
     var body: some View {
         TimelineView(.periodic(from: lastSetAt, by: 1)) { timeline in
@@ -18,12 +16,6 @@ struct RestIsland: View {
             if let rest = Rest.state(lastSetAt: lastSetAt, targetSeconds: restSeconds, now: now) {
                 content(rest)
             }
-        }
-        .task(id: restEnd) {
-            let wait = restEnd.timeIntervalSinceNow
-            guard wait > 0 else { return }
-            try? await Task.sleep(for: .seconds(wait))
-            if !Task.isCancelled { Haptics.restOver() }
         }
     }
 
@@ -80,7 +72,7 @@ struct RestIsland: View {
             }
             .clipShape(Capsule())
         }
-        .floatingGlass(in: Capsule())
+        .background(Theme.raised, in: Capsule())
     }
 
     private func adjustButton(_ title: String, identifier: String, delta: Int, isResting: Bool) -> some View {
