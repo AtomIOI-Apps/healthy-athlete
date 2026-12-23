@@ -22,6 +22,7 @@ struct ActiveWorkoutView: View {
     @State private var editingSet: LoggedSet?
     @State private var showAddExercise = false
     @State private var showFinish = false
+    @State private var isResting = true
     /// Every exercise folded to one line, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
@@ -72,19 +73,20 @@ struct ActiveWorkoutView: View {
                     WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
                 }
             }
-            .background(Theme.background)
-            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+            .background { ColorWash(tint: washTint).animation(.easeInOut(duration: 0.8), value: washTint) }
+            .floatingBottomBar { dock }
+            .task(id: restEnd) { await followRest() }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { isPresented = false } label: { Image(systemName: "chevron.down") }
+                        .tint(.primary)
                         .accessibilityLabel("Minimize")
                         .accessibilityIdentifier("closeWorkout")
                 }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
-                        Text(session.name).font(.system(.headline, design: .rounded))
+                        Text(session.name).font(.headline)
                         TimelineView(.periodic(from: .now, by: 1)) { ctx in
                             Text("\(Format.duration(ctx.date.timeIntervalSince(session.startedAt))) · \(session.plannedSetsDone)/\(session.plannedSetCount) sets")
                                 .font(.caption.monospacedDigit())
@@ -94,7 +96,7 @@ struct ActiveWorkoutView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Finish") { showFinish = true }
-                        .bold()
+                        .prominentBarButton()
                         .accessibilityIdentifier("finishWorkout")
                 }
             }
@@ -156,7 +158,7 @@ struct ActiveWorkoutView: View {
     private var addExerciseButton: some View {
         Button { showAddExercise = true } label: {
             Label("Add exercise", systemImage: "plus")
-                .font(.system(.body, design: .rounded, weight: .semibold))
+                .font(.system(.body, weight: .semibold))
                 .foregroundStyle(Theme.accent)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .contentShape(Rectangle())
@@ -165,49 +167,65 @@ struct ActiveWorkoutView: View {
         .accessibilityIdentifier("addExercise")
     }
 
+    // MARK: Rest
+
+    private var restEnd: Date? {
+        session.lastSet.map { $0.completedAt.addingTimeInterval(TimeInterval($0.restSeconds)) }
+    }
+
+    /// Orange while you rest, green when it's time to lift, readable from across the room.
+    private var washTint: Color {
+        session.lastSet == nil || isResting ? Theme.accent : Theme.done
+    }
+
+    private func followRest() async {
+        let wait = restEnd?.timeIntervalSinceNow ?? 0
+        isResting = wait > 0
+        guard wait > 0 else { return }
+        try? await Task.sleep(for: .seconds(wait))
+        if !Task.isCancelled { isResting = false }
+    }
+
     // MARK: Dock
 
     @ViewBuilder
     private var dock: some View {
         if !items.isEmpty {
-            VStack(spacing: 12) {
-                if let last = session.lastSet {
-                    RestIsland(lastSetAt: last.completedAt, restSeconds: last.restSeconds) { delta in
-                        WorkoutActions.adjustRest(by: delta, in: session, focus: activeItem, context: context)
-                    } onSkip: {
-                        WorkoutActions.skipRest(in: session, context: context)
+            GlassGroup(spacing: 8) {
+                VStack(spacing: 8) {
+                    if let last = session.lastSet {
+                        RestIsland(lastSetAt: last.completedAt, restSeconds: last.restSeconds) { delta in
+                            WorkoutActions.adjustRest(by: delta, in: session, focus: activeItem, context: context)
+                        } onSkip: {
+                            WorkoutActions.skipRest(in: session, context: context)
+                        }
                     }
-                }
-                if let item = activeItem {
-                    let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
-                        .orderedSets.map(\.value) ?? []
-                    SetComposer(item: item, lastTime: lastSets, preset: preset) { weight, reps, rir, isWarmup in
-                        log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
-                    }
-                } else {
-                    VStack(spacing: 10) {
-                        Text("Every planned set is done")
-                            .font(.system(.headline, design: .rounded))
-                        Button("Finish workout") { showFinish = true }
-                            .buttonStyle(PrimaryButtonStyle())
-                    }
+                    logger
+                        .padding(12)
+                        .floatingGlass(in: RoundedRectangle(cornerRadius: 34, style: .continuous))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
-            .background {
-                UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                    .fill(Theme.card)
-                    .overlay(alignment: .top) {
-                        UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                            .strokeBorder(Theme.hairline)
-                    }
-                    .shadow(color: .black.opacity(0.5), radius: 18, y: -4)
-                    .ignoresSafeArea(edges: .bottom)
-            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
             // The wheels need a fixed height, so very large text sizes stop growing here.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
+    }
+
+    @ViewBuilder
+    private var logger: some View {
+        if let item = activeItem {
+            let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
+                .orderedSets.map(\.value) ?? []
+            SetComposer(item: item, lastTime: lastSets, preset: preset) { weight, reps, rir, isWarmup in
+                log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
+            }
+        } else {
+            VStack(spacing: 10) {
+                Text("Every planned set is done").font(.headline)
+                Button("Finish workout") { showFinish = true }
+                    .buttonStyle(PrimaryButtonStyle())
+            }
         }
     }
 
@@ -315,7 +333,7 @@ private struct FinishSheet: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text(session.name).font(.system(.title2, design: .rounded, weight: .bold))
+            Text(session.name).font(.system(.title2, weight: .bold))
             HStack(spacing: 10) {
                 stat("Time", Format.duration(Date().timeIntervalSince(session.startedAt)))
                 stat("Sets", "\(working.count)")
@@ -343,14 +361,13 @@ private struct FinishSheet: View {
                 Spacer()
                 Button("Keep going") { dismiss() }
             }
-            .font(.system(.body, design: .rounded, weight: .semibold))
+            .font(.system(.body, weight: .semibold))
             .padding(.horizontal, 8)
         }
         .padding(20)
         .padding(.top, 10)
         .presentationDetents([.height(390)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.card)
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard workout", role: .destructive, action: onDiscard)
         } message: {

@@ -16,7 +16,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let session = activeSession {
+                // iOS 26 shows the workout above the tab bar on every tab instead.
+                if let session = activeSession, !WorkoutAccessory.isSupported {
                     Section {
                         LiveWorkoutCard(session: session)
                             .contentShape(Rectangle())
@@ -90,10 +91,12 @@ struct HomeView: View {
                 }
             }
             .themedList()
+            .headerProminence(.increased)
             .navigationTitle("Healthy Athlete")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSync = true } label: { Image(systemName: sync.toolbarSymbol) }
+                        .tint(.primary)
                         .accessibilityLabel("Coach sync")
                         .accessibilityIdentifier("coachSync")
                 }
@@ -152,7 +155,7 @@ private struct TemplateRow: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(template.name).font(.system(.headline, design: .rounded, weight: .bold))
+                Text(template.name).font(.system(.headline, weight: .bold))
                 Text(details)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -167,7 +170,7 @@ private struct TemplateRow: View {
                     .font(.title3)
                     .foregroundStyle(.black)
                     .frame(width: 50, height: 50)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.accent.gradient, in: Circle())
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Start \(template.name)")
@@ -200,7 +203,7 @@ struct LiveWorkoutCard: View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(session.name).font(.system(.title2, design: .rounded, weight: .bold))
+                    Text(session.name).font(.system(.title2, weight: .bold))
                     Spacer()
                     Text(Format.duration(ctx.date.timeIntervalSince(session.startedAt)))
                         .font(.number(.headline, weight: .semibold))
@@ -225,7 +228,7 @@ struct LiveWorkoutCard: View {
                         Text("Resume")
                         Image(systemName: "chevron.right")
                     }
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.system(.subheadline, weight: .bold))
                     .foregroundStyle(Theme.accent)
                 }
             }

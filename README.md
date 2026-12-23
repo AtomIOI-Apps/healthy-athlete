@@ -8,7 +8,8 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Feature | Where |
 |---|---|
 | Templates (exercises, sets × rep range, rest), reorder, edit | Workout tab → Templates |
-| Live workout card on the home screen: what's next, progress, rest countdown | Workout tab |
+| Workout in progress above the tab bar on every tab (iOS 26.2+), or as a card on the Workout tab before that | `WorkoutAccessory`, `LiveWorkoutCard` |
+| Look: color wash per tab, Liquid Glass only on floating controls with a blur fallback before iOS 26 | `Theme` |
 | One-tap set logging, prefilled from today's previous set / last time, always at the bottom of the screen | `SetComposer` + `AthleteKit/Prefill` |
 | Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
 | Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |

@@ -26,7 +26,7 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 10))
         snap("01-home")
 
-        let resume = app.descendants(matching: .any)["resumeWorkout"]
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         resume.tap()
         XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
@@ -51,7 +51,7 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mon · Full Upper"].exists, "coach template listed")
         XCTAssertTrue(app.staticTexts["Wed · Leg Pull"].exists)
         XCTAssertTrue(app.staticTexts["Upper A"].exists, "own templates untouched")
-        let resume = app.descendants(matching: .any)["resumeWorkout"]
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
         resume.tap()
         // A Label exposes the identifier on both the container and its text, so query the text.
         let target = app.staticTexts.matching(identifier: "coachTarget-Bench Press").firstMatch
@@ -81,7 +81,7 @@ final class HealthyAthleteUITests: XCTestCase {
 
     private func openWorkout() -> XCUIApplication {
         let app = launch()
-        let resume = app.descendants(matching: .any)["resumeWorkout"]
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         resume.tap()
         XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
@@ -225,7 +225,7 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("15-finish")
         confirm.tap()
         XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any)["resumeWorkout"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch.exists)
         snap("16-home-idle")
     }
 
