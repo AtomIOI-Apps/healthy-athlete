@@ -27,6 +27,8 @@ struct ActiveWorkoutView: View {
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
     @State private var preset: SetPreset?
+    /// The numbers on the wheels. Kept here so they survive a look at the list.
+    @State private var draft = SetDraft()
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -39,15 +41,9 @@ struct ActiveWorkoutView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // Kept while the list is up, so numbers you've already picked are still there after.
-                if let item = activeItem {
-                    focusPanel(item)
-                        .opacity(showsOverview ? 0 : 1)
-                        .scaleEffect(showsOverview ? 0.96 : 1)
-                        .allowsHitTesting(!showsOverview)
-                        .accessibilityHidden(showsOverview)
-                }
-                if showsOverview || activeItem == nil {
+                if let item = activeItem, !showsOverview {
+                    focusPanel(item).transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
                     overview.transition(.opacity)
                 }
             }
@@ -193,7 +189,7 @@ struct ActiveWorkoutView: View {
     private func logger(_ item: SessionItem) -> some View {
         let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
             .orderedSets.map(\.value) ?? []
-        return SetComposer(item: item, lastTime: lastSets, preset: preset) { weight, reps, rir, isWarmup in
+        return SetComposer(item: item, lastTime: lastSets, preset: preset, draft: $draft) { weight, reps, rir, isWarmup in
             log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
         }
     }
@@ -254,7 +250,9 @@ struct ActiveWorkoutView: View {
         isResting = wait > 0
         guard wait > 0 else { return }
         try? await Task.sleep(for: .seconds(wait))
-        if !Task.isCancelled { isResting = false }
+        guard !Task.isCancelled else { return }
+        isResting = false
+        Haptics.restOver()
     }
 
     private func open(_ item: SessionItem) {

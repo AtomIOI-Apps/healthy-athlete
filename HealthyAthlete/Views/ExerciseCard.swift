@@ -66,7 +66,7 @@ struct ExerciseCard<MenuContent: View>: View {
         let last = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)
         let lastSets = (last?.orderedSets ?? []).map(\.value).filter { !$0.isWarmup }
 
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             header
             ScrollViewReader { proxy in
                 ScrollView {
@@ -76,15 +76,23 @@ struct ExerciseCard<MenuContent: View>: View {
                         setTable(lastSets: lastSets, lastDate: last?.session?.startedAt)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, Self.fade)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
                 // Only as tall as it needs to be, which leaves the rest to the wheels.
                 .frame(maxHeight: contentHeight)
-                .onAppear { proxy.scrollTo(nextSetID, anchor: .bottom) }
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                    }
+                }
+                .onAppear { proxy.scrollTo(nextSetID, anchor: Self.nextSetAnchor) }
                 .onChange(of: item.sets?.count ?? 0) { _, _ in
-                    withAnimation(Theme.spring) { proxy.scrollTo(nextSetID, anchor: .bottom) }
+                    withAnimation(Theme.spring) { proxy.scrollTo(nextSetID, anchor: Self.nextSetAnchor) }
                 }
             }
         }
@@ -92,6 +100,10 @@ struct ExerciseCard<MenuContent: View>: View {
     }
 
     private var nextSetID: String { "next-set" }
+    /// Near the bottom, clear of the fade.
+    private static var nextSetAnchor: UnitPoint { UnitPoint(x: 0.5, y: 0.92) }
+    /// Rows fade out over this much at the edges when they don't all fit.
+    private static var fade: CGFloat { 12 }
 
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {

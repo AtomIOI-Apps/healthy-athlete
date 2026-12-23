@@ -9,8 +9,6 @@ struct RestIsland: View {
     let onAdjust: (Int) -> Void
     let onSkip: () -> Void
 
-    private var restEnd: Date { lastSetAt.addingTimeInterval(TimeInterval(restSeconds)) }
-
     var body: some View {
         TimelineView(.periodic(from: lastSetAt, by: 1)) { timeline in
             // Rounded because ticks land a hair before or after the whole second.
@@ -18,12 +16,6 @@ struct RestIsland: View {
             if let rest = Rest.state(lastSetAt: lastSetAt, targetSeconds: restSeconds, now: now) {
                 content(rest)
             }
-        }
-        .task(id: restEnd) {
-            let wait = restEnd.timeIntervalSinceNow
-            guard wait > 0 else { return }
-            try? await Task.sleep(for: .seconds(wait))
-            if !Task.isCancelled { Haptics.restOver() }
         }
     }
 
