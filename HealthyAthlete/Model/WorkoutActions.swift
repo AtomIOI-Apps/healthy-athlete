@@ -113,12 +113,7 @@ enum WorkoutActions {
     static func lastPerformance(of exercise: Exercise?, excluding session: WorkoutSession?) -> SessionItem? {
         guard let exercise else { return nil }
         let candidates = (exercise.sessionItems ?? []).filter { $0.session != nil }
-        let records = candidates.map { item in
-            PerformanceRecord(sessionID: item.session!.id,
-                              sessionStartedAt: item.session!.startedAt,
-                              sessionFinished: item.session!.endedAt != nil,
-                              sets: item.orderedSets.map(\.value))
-        }
+        let records = candidates.compactMap { performance($0) }
         guard let best = History.lastPerformance(in: records, excludingSession: session?.id) else { return nil }
         return candidates.first { $0.session?.id == best.sessionID }
     }
@@ -128,6 +123,18 @@ enum WorkoutActions {
         (exercise?.sessionItems ?? [])
             .filter { $0.session?.endedAt != nil && $0.session?.id != session?.id }
             .flatMap { ($0.sets ?? []).map(\.value) }
+    }
+
+    private static func performance(_ item: SessionItem) -> PerformanceRecord? {
+        guard let session = item.session else { return nil }
+        return PerformanceRecord(sessionID: session.id, sessionStartedAt: session.startedAt,
+                                 sessionFinished: session.endedAt != nil, sets: item.orderedSets.map(\.value))
+    }
+
+    /// For the recap; nil when the exercise has no working set in this workout.
+    static func progress(of item: SessionItem) -> ExerciseProgress? {
+        guard let today = performance(item) else { return nil }
+        return ExerciseProgress(today: today, others: (item.exercise?.sessionItems ?? []).compactMap { performance($0) })
     }
 
     // MARK: Notes
