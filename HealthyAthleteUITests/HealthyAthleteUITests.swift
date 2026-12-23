@@ -125,9 +125,18 @@ final class HealthyAthleteUITests: XCTestCase {
         code.tap()
         code.typeText("ABCD-EFGH")
         XCTAssertTrue(app.buttons["syncConnect"].isEnabled)
+    }
+
+    /// Separate from typing the code: with the keyboard up, `swipeUp` lands on the keys.
+    func testRevokedLoginCanStillDisconnect() {
+        let app = launch(["-demo-sync", "-coachSync.server", "sync.example.com"])
+        XCTAssertTrue(app.buttons["coachSync"].waitForExistence(timeout: 10))
+        app.buttons["coachSync"].tap()
+        XCTAssertTrue(app.textFields["syncCode"].waitForExistence(timeout: 5))
         // Below the fold, and the list only creates rows as they scroll into view.
         let disconnect = app.buttons["Disconnect"]
         for _ in 0..<3 where !disconnect.exists { app.swipeUp() }
-        XCTAssertTrue(disconnect.waitForExistence(timeout: 5), "disconnecting is still possible")
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        snap("12-coach-sync-scrolled")
     }
 }
