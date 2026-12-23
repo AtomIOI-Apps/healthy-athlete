@@ -2,41 +2,15 @@ import SwiftUI
 import SwiftData
 import AthleteKit
 
-/// One exercise in the live workout. Folded to a line unless it's the one you're on,
-/// so the whole workout stays readable at a glance.
-struct ExerciseCard<MenuContent: View>: View {
+/// One exercise as a line in the list of the whole workout.
+struct ExerciseRow<MenuContent: View>: View {
     let item: SessionItem
-    let session: WorkoutSession
     /// The exercise the logger is on.
     let isCurrent: Bool
-    let isOpen: Bool
     let onOpen: () -> Void
-    let onFold: () -> Void
-    let onEditSet: (LoggedSet) -> Void
-    let onNote: (Exercise) -> Void
-    let onUseTarget: (SetPreset) -> Void
     @ViewBuilder let menu: () -> MenuContent
 
-    @Environment(\.modelContext) private var context
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if isOpen { openContent } else { foldedContent }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(highlighted: isCurrent)
-        .overlay {
-            // The folded overview still shows where the logger is.
-            if isCurrent && !isOpen {
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1.5)
-            }
-        }
-    }
-
-    // MARK: Folded
-
-    private var foldedContent: some View {
         Button(action: onOpen) {
             HStack(spacing: 12) {
                 SetRing(done: item.workingSetCount, target: item.targetSets)
@@ -45,7 +19,7 @@ struct ExerciseCard<MenuContent: View>: View {
                         .font(.system(.body, weight: .semibold))
                         .foregroundStyle(item.isFinished ? .secondary : .primary)
                         .lineLimit(1)
-                    Text(foldedSummary)
+                    Text(summary)
                         .font(.number(.footnote, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -57,37 +31,74 @@ struct ExerciseCard<MenuContent: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .card(highlighted: isCurrent)
+        .overlay {
+            if isCurrent {
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1.5)
+            }
+        }
         .contextMenu { menu() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("open-\(item.displayName)")
     }
 
-    private var foldedSummary: String {
+    private var summary: String {
         let working = item.orderedSets.map(\.value).filter { !$0.isWarmup }
         return working.isEmpty ? "\(item.targetText) reps" : Format.sets(working)
     }
+}
 
-    // MARK: Open
+/// The exercise you're on: its plan, notes and today's sets. The name stays put; the rest scrolls if it must.
+struct ExerciseCard<MenuContent: View>: View {
+    let item: SessionItem
+    let session: WorkoutSession
+    let onFold: () -> Void
+    let onEditSet: (LoggedSet) -> Void
+    let onNote: (Exercise) -> Void
+    let onUseTarget: (SetPreset) -> Void
+    @ViewBuilder let menu: () -> MenuContent
 
-    @ViewBuilder
-    private var openContent: some View {
+    @Environment(\.modelContext) private var context
+    @State private var contentHeight: CGFloat = .infinity
+
+    var body: some View {
         let last = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)
         let lastSets = (last?.orderedSets ?? []).map(\.value).filter { !$0.isWarmup }
 
         VStack(alignment: .leading, spacing: 12) {
             header
-            notes
-            if let target = item.coachTargetText { coachTarget(target) }
-            setTable(lastSets: lastSets, lastDate: last?.session?.startedAt)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        notes
+                        if let target = item.coachTargetText { coachTarget(target) }
+                        setTable(lastSets: lastSets, lastDate: last?.session?.startedAt)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                // Only as tall as it needs to be, which leaves the rest to the wheels.
+                .frame(maxHeight: contentHeight)
+                .onAppear { proxy.scrollTo(nextSetID, anchor: .bottom) }
+                .onChange(of: item.sets?.count ?? 0) { _, _ in
+                    withAnimation(Theme.spring) { proxy.scrollTo(nextSetID, anchor: .bottom) }
+                }
+            }
         }
-        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var nextSetID: String { "next-set" }
 
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.displayName)
-                    .font(.system(.title3, weight: .bold))
+                    .font(.system(.title2, weight: .bold))
+                    .accessibilityIdentifier("currentExercise")
                 Text("\(item.workingSetCount)/\(item.targetSets) sets · \(item.repRangeText) reps · rest \(Format.duration(TimeInterval(item.restSeconds)))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -95,7 +106,7 @@ struct ExerciseCard<MenuContent: View>: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: onFold)
-            .accessibilityAction(named: "Fold", onFold)
+            .accessibilityAction(named: "All exercises", onFold)
             Spacer(minLength: 0)
             if let exercise = item.exercise {
                 Button { onNote(exercise) } label: { headerIcon("square.and.pencil") }
@@ -212,6 +223,7 @@ struct ExerciseCard<MenuContent: View>: View {
                 ForEach(working.count..<item.targetSets, id: \.self) { index in
                     PlannedSetRow(number: index + 1, isNext: index == working.count,
                                   lastTime: index < lastSets.count ? lastSets[index] : nil)
+                        .id(index == working.count ? nextSetID : "set-\(index)")
                 }
             }
         }

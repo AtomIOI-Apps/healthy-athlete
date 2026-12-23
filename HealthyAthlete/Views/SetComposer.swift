@@ -10,7 +10,7 @@ struct SetPreset: Equatable {
 }
 
 /// The logger at the bottom of the workout, always under your thumb. Prefilled from today's
-/// previous set or last time, so most sets are one tap.
+/// previous set, last time or the coach's target, so most sets are one tap.
 struct SetComposer: View {
     let item: SessionItem
     let lastTime: [SetValue]
@@ -27,7 +27,8 @@ struct SetComposer: View {
     @State private var pickedReps = false
 
     private var suggestion: SetSuggestion {
-        Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin)
+        Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
+                           target: CoachTarget(weight: item.targetWeight, reps: item.targetReps, rir: item.targetRIR))
     }
 
     private var weightBinding: Binding<Double> {
@@ -47,7 +48,7 @@ struct SetComposer: View {
         VStack(spacing: 10) {
             header
             SetInputs(weight: weightBinding, reps: repsBinding, rir: $rir,
-                      increment: item.exercise?.weightIncrement ?? 5)
+                      increment: item.exercise?.weightIncrement ?? 5, maxHeight: 200)
             HStack(spacing: 8) {
                 warmupButton
                 Button { onLog(weight, reps, rir, isWarmup) } label: {
@@ -77,12 +78,8 @@ struct SetComposer: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(item.displayName)
-                .font(.system(.headline, weight: .bold))
-                .accessibilityIdentifier("composerExercise")
             Text(setLabel)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.system(.headline, weight: .bold))
                 .contentTransition(.numericText())
                 .layoutPriority(1)
                 .accessibilityIdentifier("composerSet")

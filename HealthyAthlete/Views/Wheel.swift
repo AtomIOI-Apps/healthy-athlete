@@ -198,7 +198,7 @@ final class WheelView: UIView, UIScrollViewDelegate {
             transform = CATransform3DRotate(transform, -angle, 1, 0, 0)
             let scale = 1 - min(1, abs(distance)) * 0.28
             label.layer.transform = CATransform3DScale(transform, scale, scale, 1)
-            label.alpha = max(0, 1 - abs(distance) * 0.6)
+            label.alpha = abs(distance) < 1 ? 1 - abs(distance) * 0.6 : max(0, 0.6 - abs(distance) * 0.2)
         }
     }
 

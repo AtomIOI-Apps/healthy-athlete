@@ -46,6 +46,7 @@ enum DemoData {
             CoachTemplate(key: "wed-leg-pull", name: "Wed · Leg Pull", items: [
                 CoachPlanItem(exercise: "Trap Bar Deadlift", sets: 2, repMin: 5, repMax: 8, restSeconds: 180,
                               target: CoachTarget(weight: 325, reps: 7, rir: 2)),
+                CoachPlanItem(exercise: "Leg Curl", sets: 2, repMin: 10, repMax: 12, restSeconds: 90),
             ]),
         ]), in: context)
 

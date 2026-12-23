@@ -100,20 +100,6 @@ extension View {
     }
 }
 
-/// Lets neighboring glass shapes render together; does nothing before iOS 26.
-struct GlassGroup<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: spacing) { content }
-        } else {
-            content
-        }
-    }
-}
-
 /// Dips under your finger. The base for every custom button.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

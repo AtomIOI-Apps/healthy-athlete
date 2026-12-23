@@ -37,6 +37,7 @@ concurrency:
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  XCODEGEN_VERSION: "2.49.1"
 
 jobs:
   ship:
@@ -61,7 +62,12 @@ jobs:
 
       - name: Tools
         run: |
-          command -v xcodegen || brew install xcodegen
+          # The release build: Homebrew compiles XcodeGen from source on Intel, which takes 7 minutes.
+          if ! command -v xcodegen; then
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+            unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
           command -v xcbeautify || brew install xcbeautify
           xcodebuild -version
 
@@ -161,7 +167,12 @@ jobs:
 
       - name: Tools
         run: |
-          command -v xcodegen || brew install xcodegen
+          # The release build: Homebrew compiles XcodeGen from source on Intel, which takes 7 minutes.
+          if ! command -v xcodegen; then
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+            unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
           command -v xcbeautify || brew install xcbeautify
 
       - name: AthleteKit unit tests

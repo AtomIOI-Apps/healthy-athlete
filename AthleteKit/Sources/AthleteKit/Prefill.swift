@@ -26,18 +26,21 @@ public enum Prefill {
     /// - Reps: last time's same-position reps when the weight matches (the number to beat),
     ///   else today's previous reps, else the template's bottom of range.
     /// - RIR: today's previous RIR, else last time's same set, else `defaultRIR`.
+    /// - The coach's target fills in for an exercise you've never logged.
     public static func suggestion(
         today: [SetValue],
         lastTime: [SetValue],
-        targetRepMin: Int
+        targetRepMin: Int,
+        target: CoachTarget? = nil
     ) -> SetSuggestion {
         let todayWorking = today.filter { !$0.isWarmup }
         let lastWorking = lastTime.filter { !$0.isWarmup }
         let index = todayWorking.count
         let lastSame: SetValue? = index < lastWorking.count ? lastWorking[index] : nil
         let previous = todayWorking.last
+        let firstEver = todayWorking.isEmpty && lastWorking.isEmpty ? target : nil
 
-        let weight = previous?.weight ?? lastSame?.weight ?? lastWorking.last?.weight
+        let weight = previous?.weight ?? lastSame?.weight ?? lastWorking.last?.weight ?? firstEver?.weight
 
         let reps: Int
         if let lastSame, let weight, abs(lastSame.weight - weight) < 0.001 {
@@ -47,10 +50,10 @@ public enum Prefill {
         } else if let fallback = lastWorking.last, let weight, abs(fallback.weight - weight) < 0.001 {
             reps = fallback.reps
         } else {
-            reps = targetRepMin
+            reps = firstEver?.reps ?? targetRepMin
         }
 
-        let rir = previous?.rir ?? lastSame?.rir ?? defaultRIR
+        let rir = previous?.rir ?? lastSame?.rir ?? firstEver?.rir ?? defaultRIR
 
         return SetSuggestion(
             weight: weight,
