@@ -16,8 +16,12 @@ struct RootView: View {
                 .tabItem { Label("Exercises", systemImage: "list.bullet") }
         }
         .fullScreenCover(isPresented: $showWorkout) {
-            if let session = activeSessions.first {
-                ActiveWorkoutView(session: session, isPresented: $showWorkout)
+            ZStack {
+                // Stays up while the cover slides away after finishing, when there's no session left to show.
+                Theme.background.ignoresSafeArea()
+                if let session = activeSessions.first {
+                    ActiveWorkoutView(session: session, isPresented: $showWorkout)
+                }
             }
         }
     }

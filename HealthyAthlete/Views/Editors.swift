@@ -50,6 +50,7 @@ struct ExercisePickerView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .themedList()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or create")
             .navigationTitle("Choose exercise")
             .navigationBarTitleDisplayMode(.inline)
@@ -86,6 +87,7 @@ struct TargetsEditor: View {
                     .onChange(of: repMax) { _, v in if repMin > v { repMin = v } }
                 Stepper("Rest: \(Format.duration(TimeInterval(restSeconds)))", value: $restSeconds, in: Limits.restSeconds, step: 15)
             }
+            .themedList()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -117,12 +119,9 @@ struct EditSetView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(alignment: .center) {
-                        WeightInput(weight: $weight, increment: set.item?.exercise?.weightIncrement ?? 5)
-                        RepsInput(reps: $reps)
-                        Spacer(minLength: 0)
-                        RIRDial(rir: $rir)
-                    }
+                    SetInputs(weight: $weight, reps: $reps, rir: $rir,
+                              increment: set.item?.exercise?.weightIncrement ?? 5)
+                        .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
                     Toggle("Warm-up", isOn: $isWarmup)
                 } footer: {
                     Text("Logged \(set.completedAt.formatted(date: .abbreviated, time: .shortened))")
@@ -134,6 +133,7 @@ struct EditSetView: View {
                     }
                 }
             }
+            .themedList()
             .navigationTitle(set.item?.displayName ?? "Set")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -142,15 +142,13 @@ struct EditSetView: View {
                     Button("Save") {
                         set.weight = weight
                         set.reps = reps
-                        set.rir = rir
+                        // A set logged without RIR stays that way unless you set one.
+                        if set.rir != nil || rir != Prefill.defaultRIR { set.rir = rir }
                         set.isWarmup = isWarmup
                         try? context.save()
+                        Haptics.logged()
                         dismiss()
                     }
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { hideKeyboard() }
                 }
             }
             .onAppear {
@@ -161,6 +159,47 @@ struct EditSetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Jot down one thing to remember the next time you do this exercise.
+struct NextTimeNoteSheet: View {
+    let exercise: Exercise
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Note for next time").font(.title3.bold())
+                Text(exercise.name).font(.subheadline).foregroundStyle(.secondary)
+            }
+            TextField("e.g. try 190, seat on 4", text: $text, axis: .vertical)
+                .lineLimit(2...4)
+                .focused($isFocused)
+                .padding(14)
+                .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .accessibilityIdentifier("quickNoteField")
+            Button("Save") {
+                WorkoutActions.setNextTimeNote(text, on: exercise, in: context)
+                Haptics.tap()
+                dismiss()
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("quickNoteSave")
+        }
+        .padding(20)
+        .padding(.top, 8)
+        .presentationDetents([.height(270)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.card)
+        .onAppear {
+            text = exercise.nextTimeNote
+            isFocused = true
+        }
     }
 }
 
@@ -229,6 +268,7 @@ struct ExerciseDetailView: View {
                 }
             }
         }
+        .themedList()
         .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

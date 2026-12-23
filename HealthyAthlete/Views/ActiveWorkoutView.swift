@@ -21,46 +21,61 @@ struct ActiveWorkoutView: View {
     @State private var notesExercise: Exercise?
     @State private var editingSet: LoggedSet?
     @State private var showAddExercise = false
-    @State private var confirmFinish = false
+    @State private var showFinish = false
+    /// Every exercise folded to one line, until you tap one.
+    @State private var showsOverview = false
+    @State private var noteExercise: Exercise?
+    @State private var preset: SetPreset?
 
     private var items: [SessionItem] { session.orderedItems }
 
-    /// The exercise whose logger is open: the one you tapped, else the first one short of its target.
-    private var activeItemID: UUID? {
-        if let focusedItemID, items.contains(where: { $0.id == focusedItemID }) { return focusedItemID }
-        return (items.first { $0.workingSetCount < $0.targetSets } ?? items.last)?.id
+    /// The exercise that's open: the one you tapped, else whatever is next.
+    /// nil once every planned set is done.
+    private var activeItem: SessionItem? {
+        items.first { $0.id == focusedItemID } ?? WorkoutActions.upNext(in: session)
+    }
+
+    /// Keeps the exercise above in view, so you see it fold and get its check.
+    private var scrollTarget: UUID? {
+        guard let index = items.firstIndex(where: { $0.id == activeItem?.id }) else { return nil }
+        return items[max(0, index - 1)].id
     }
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    LastSetLine(lastSetAt: session.lastSet?.completedAt, restSeconds: session.lastSet?.item?.restSeconds)
-                        .padding(.vertical, 4)
-                }
-
-                ForEach(items) { item in
-                    ExerciseSection(
-                        item: item,
-                        session: session,
-                        isActive: item.id == activeItemID,
-                        onFocus: { focusedItemID = item.id },
-                        onEditSet: { editingSet = $0 },
-                        menu: { menu(for: item) }
-                    )
-                }
-
-                Section {
-                    Button { showAddExercise = true } label: {
-                        Label("Add exercise", systemImage: "plus")
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        ForEach(items) { item in
+                            ExerciseCard(
+                                item: item,
+                                session: session,
+                                isCurrent: item.id == activeItem?.id,
+                                isOpen: item.id == activeItem?.id && !showsOverview,
+                                onOpen: { open(item) },
+                                onFold: fold,
+                                onEditSet: { editingSet = $0 },
+                                onNote: { noteExercise = $0 },
+                                onUseTarget: { preset = $0 },
+                                menu: { menu(for: item) }
+                            )
+                            .id(item.id)
+                        }
+                        addExerciseButton
                     }
-                    .accessibilityIdentifier("addExercise")
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
+                .onAppear { proxy.scrollTo(scrollTarget, anchor: .top) }
+                .onChange(of: activeItem?.id) { _, id in
+                    if id != nil { withAnimation(Theme.spring) { proxy.scrollTo(scrollTarget, anchor: .top) } }
+                    WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(session.name)
+            .background(Theme.background)
+            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { isPresented = false } label: { Image(systemName: "chevron.down") }
@@ -69,22 +84,18 @@ struct ActiveWorkoutView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
-                        Text(session.name).font(.headline)
+                        Text(session.name).font(.system(.headline, design: .rounded))
                         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            Text(Format.duration(ctx.date.timeIntervalSince(session.startedAt)))
+                            Text("\(Format.duration(ctx.date.timeIntervalSince(session.startedAt))) · \(session.plannedSetsDone)/\(session.plannedSetCount) sets")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Finish") { confirmFinish = true }
+                    Button("Finish") { showFinish = true }
                         .bold()
                         .accessibilityIdentifier("finishWorkout")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { hideKeyboard() }
                 }
             }
             .confirmationDialog(pendingEdit?.title ?? "", isPresented: Binding(
@@ -94,24 +105,19 @@ struct ActiveWorkoutView: View {
                 Button("Today + update template") { apply(pending, .todayAndTemplate) }
                 Button("Cancel", role: .cancel) {}
             }
-            .confirmationDialog("Finish workout?", isPresented: $confirmFinish, titleVisibility: .visible) {
-                if session.allSets.isEmpty {
-                    Button("Discard workout", role: .destructive) {
-                        isPresented = false
-                        WorkoutActions.discard(session, in: context)
-                    }
-                } else {
-                    Button("Finish workout") {
-                        isPresented = false
-                        WorkoutActions.finish(session, in: context)
-                    }
-                    Button("Discard workout", role: .destructive) {
-                        isPresented = false
-                        WorkoutActions.discard(session, in: context)
-                    }
+            .sheet(isPresented: $showFinish) {
+                FinishSheet(session: session) {
+                    Haptics.celebrate()
+                    showFinish = false
+                    isPresented = false
+                    WorkoutActions.finish(session, in: context)
+                } onDiscard: {
+                    showFinish = false
+                    isPresented = false
+                    WorkoutActions.discard(session, in: context)
                 }
-                Button("Keep going", role: .cancel) {}
             }
+            .sheet(item: $noteExercise) { NextTimeNoteSheet(exercise: $0) }
             .sheet(isPresented: $showAddExercise) {
                 ExercisePickerView(excluded: Set(items.compactMap { $0.exercise?.id })) { exercise in
                     let new = PlanItem(exerciseID: exercise.id, restSeconds: exercise.defaultRestSeconds)
@@ -146,6 +152,92 @@ struct ActiveWorkoutView: View {
             }
         }
     }
+
+    private var addExerciseButton: some View {
+        Button { showAddExercise = true } label: {
+            Label("Add exercise", systemImage: "plus")
+                .font(.system(.body, design: .rounded, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("addExercise")
+    }
+
+    // MARK: Dock
+
+    @ViewBuilder
+    private var dock: some View {
+        if !items.isEmpty {
+            VStack(spacing: 12) {
+                if let last = session.lastSet {
+                    RestIsland(lastSetAt: last.completedAt, restSeconds: last.restSeconds) { delta in
+                        WorkoutActions.adjustRest(by: delta, in: session, focus: activeItem, context: context)
+                    } onSkip: {
+                        WorkoutActions.skipRest(in: session, context: context)
+                    }
+                }
+                if let item = activeItem {
+                    let lastSets = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)?
+                        .orderedSets.map(\.value) ?? []
+                    SetComposer(item: item, lastTime: lastSets, preset: preset) { weight, reps, rir, isWarmup in
+                        log(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        Text("Every planned set is done")
+                            .font(.system(.headline, design: .rounded))
+                        Button("Finish workout") { showFinish = true }
+                            .buttonStyle(PrimaryButtonStyle())
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+            .background {
+                UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                    .fill(Theme.card)
+                    .overlay(alignment: .top) {
+                        UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                            .strokeBorder(Theme.hairline)
+                    }
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: -4)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            // The wheels need a fixed height, so very large text sizes stop growing here.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
+    }
+
+    private func open(_ item: SessionItem) {
+        Haptics.tap()
+        withAnimation(Theme.spring) {
+            focusedItemID = item.id
+            showsOverview = false
+        }
+    }
+
+    /// Folds the open exercise too; the logger stays on it.
+    private func fold() {
+        Haptics.tap()
+        withAnimation(Theme.spring) { showsOverview = true }
+    }
+
+    private func log(on item: SessionItem, weight: Double, reps: Int, rir: Int, isWarmup: Bool) {
+        withAnimation(Theme.spring) {
+            let set = WorkoutActions.logSet(on: item, weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, in: context)
+            // Stay until the exercise is done, then fold it and open whatever is next.
+            focusedItemID = item.isFinished && !isWarmup ? nil : item.id
+            let sets = item.orderedSets
+            let record = Strength.recordIndex(today: sets.map(\.value),
+                                              prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+            if let record, sets[record].id == set.id { Haptics.celebrate() } else { Haptics.logged() }
+        }
+    }
+
+    // MARK: Editing the plan
 
     @ViewBuilder
     private func menu(for item: SessionItem) -> some View {
@@ -191,147 +283,88 @@ struct ActiveWorkoutView: View {
     }
 
     private func apply(_ pending: PendingEdit, _ scope: EditScope) {
-        for edit in pending.edits {
-            WorkoutActions.apply(edit, scope: scope, to: session, in: context)
+        withAnimation(Theme.spring) {
+            for edit in pending.edits {
+                WorkoutActions.apply(edit, scope: scope, to: session, in: context)
+            }
         }
         pendingEdit = nil
+        WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
     }
 }
 
-private struct ExerciseSection<MenuContent: View>: View {
-    let item: SessionItem
+/// What you did, before you call it done.
+private struct FinishSheet: View {
     let session: WorkoutSession
-    let isActive: Bool
-    let onFocus: () -> Void
-    let onEditSet: (LoggedSet) -> Void
-    @ViewBuilder let menu: () -> MenuContent
+    let onFinish: () -> Void
+    let onDiscard: () -> Void
 
-    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDiscard = false
 
-    var body: some View {
-        let lastItem = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)
-        let lastSets = lastItem?.orderedSets.map(\.value) ?? []
+    private var working: [SetValue] { session.allSets.map(\.value).filter { !$0.isWarmup } }
+    private var setsLeft: Int { max(0, session.plannedSetCount - session.plannedSetsDone) }
 
-        Section {
-            if let exercise = item.exercise {
-                if !exercise.pinnedCue.isEmpty {
-                    Label(exercise.pinnedCue, systemImage: "pin.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.yellow)
-                }
-                if Notes.showAsReminder(note: exercise.nextTimeNote, writtenAt: exercise.nextTimeNoteWrittenAt,
-                                        sessionStartedAt: session.startedAt) {
-                    HStack(alignment: .top) {
-                        Label(exercise.nextTimeNote, systemImage: "lightbulb.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.cyan)
-                        Spacer()
-                        Button("Got it") { WorkoutActions.setNextTimeNote("", on: exercise, in: context) }
-                            .buttonStyle(.borderless)
-                            .font(.subheadline.bold())
-                    }
-                } else if !exercise.nextTimeNote.isEmpty {
-                    Label("Next time: \(exercise.nextTimeNote)", systemImage: "arrow.uturn.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let target = item.coachTargetText {
-                Label(target, systemImage: "person.fill.checkmark")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Theme.accent)
-                    .fixedSize(horizontal: false, vertical: true)  // coach notes run up to ~100 chars; never truncate
-                    .accessibilityIdentifier("coachTarget-\(item.displayName)")
-            }
-
-            if let lastItem, let date = lastItem.session?.startedAt {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Last time · \(date.formatted(.relative(presentation: .named)))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(Format.sets(lastSets))
-                        .font(.subheadline.monospacedDigit())
-                        .accessibilityIdentifier("lastTime-\(item.displayName)")
-                }
-            }
-
-            ForEach(Array(item.orderedSets.enumerated()), id: \.element.id) { _, set in
-                SetRow(set: set, number: workingNumber(of: set))
-                    .contentShape(Rectangle())
-                    .onTapGesture { onEditSet(set) }
-                    .swipeActions {
-                        Button(role: .destructive) { WorkoutActions.delete(set, in: context) } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                    }
-            }
-
-            if isActive {
-                SetComposer(item: item, lastTime: lastSets) { weight, reps, rir, warm in
-                    WorkoutActions.logSet(on: item, weight: weight, reps: reps, rir: rir, isWarmup: warm, in: context)
-                }
-            } else {
-                Button(action: onFocus) {
-                    Label(item.workingSetCount >= item.targetSets ? "Log another set" : "Log set",
-                          systemImage: "plus.circle.fill")
-                }
-                .buttonStyle(.borderless)
-            }
-        } header: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.displayName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
-                    Text("\(item.workingSetCount)/\(item.targetSets) sets · \(item.targetText) · rest \(Format.duration(TimeInterval(item.restSeconds)))")
-                        .font(.caption)
-                        .textCase(nil)
-                }
-                Spacer()
-                Menu {
-                    menu()
-                } label: {
-                    Image(systemName: "ellipsis.circle").font(.title3)
-                }
-                .accessibilityIdentifier("menu-\(item.displayName)")
-            }
-        }
+    /// Exercises where today has the best set so far.
+    private var records: [String] {
+        session.orderedItems.filter { item in
+            Strength.recordIndex(today: item.orderedSets.map(\.value),
+                                 prior: WorkoutActions.priorSets(of: item.exercise, excluding: session)) != nil
+        }.map(\.displayName)
     }
 
-    private func workingNumber(of set: LoggedSet) -> Int? {
-        guard !set.isWarmup else { return nil }
-        let working = item.orderedSets.filter { !$0.isWarmup }
-        return (working.firstIndex { $0.id == set.id } ?? 0) + 1
-    }
-}
-
-struct SetRow: View {
-    let set: LoggedSet
-    /// nil = warm-up
-    let number: Int?
-
     var body: some View {
-        HStack(spacing: 12) {
-            Text(number.map(String.init) ?? "W")
-                .font(.subheadline.bold().monospacedDigit())
-                .foregroundStyle(number == nil ? Color.secondary : Theme.accent)
-                .frame(width: 24)
-            Text(set.weight > 0 ? "\(Format.weight(set.weight)) lb" : "BW")
-                .font(.body.monospacedDigit())
-                .frame(minWidth: 70, alignment: .leading)
-            Text("× \(set.reps)").font(.body.monospacedDigit())
-            if let rir = set.rir {
-                Text("@\(RIR.label(rir))")
-                    .font(.subheadline.monospacedDigit())
+        VStack(spacing: 18) {
+            Text(session.name).font(.system(.title2, design: .rounded, weight: .bold))
+            HStack(spacing: 10) {
+                stat("Time", Format.duration(Date().timeIntervalSince(session.startedAt)))
+                stat("Sets", "\(working.count)")
+                stat("Pounds", Int(Format.volume(working)).formatted())
+            }
+            if !records.isEmpty {
+                Label("Best yet: \(records.joined(separator: ", "))", systemImage: "trophy.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.record)
+            }
+            if setsLeft > 0 {
+                Text("\(setsLeft) planned \(setsLeft == 1 ? "set" : "sets") left")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
-            Text(set.completedAt.clockTime)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            if !session.allSets.isEmpty {
+                Button("Finish workout", action: onFinish)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("confirmFinish")
+            }
+            HStack {
+                Button("Discard", role: .destructive) { confirmDiscard = true }
+                    .foregroundStyle(.red)
+                Spacer()
+                Button("Keep going") { dismiss() }
+            }
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .padding(.horizontal, 8)
         }
-        .opacity(number == nil ? 0.7 : 1)
+        .padding(20)
+        .padding(.top, 10)
+        .presentationDetents([.height(390)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.card)
+        .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard workout", role: .destructive, action: onDiscard)
+        } message: {
+            Text("Its logged sets are deleted.")
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.number(.title2)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }
 }

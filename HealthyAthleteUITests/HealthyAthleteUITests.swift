@@ -40,6 +40,7 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("04-history")
 
         app.tabBars.buttons["Exercises"].tap()
+        snap("17-exercises")
         app.staticTexts["Bench Press"].tap()
         snap("05-exercise-detail")
     }
@@ -56,6 +57,8 @@ final class HealthyAthleteUITests: XCTestCase {
         let target = app.staticTexts.matching(identifier: "coachTarget-Bench Press").firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         XCTAssertTrue(target.label.contains("Coach: 190×8 @1"), "got \(target.label)")
+        target.tap()
+        assertValue(wheel("weightWheel", in: app), "190", "tapping the coach's target fills the wheels")
         snap("09-coach-target")
         app.buttons["closeWorkout"].tap()
         snap("10-home-from-coach")
@@ -76,34 +79,158 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("08-coach-sync")
     }
 
-    func testLoggingASetAddsARowAndUpdatesLastSet() {
+    private func openWorkout() -> XCUIApplication {
         let app = launch()
         let resume = app.descendants(matching: .any)["resumeWorkout"]
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         resume.tap()
+        XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    private func wheel(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: name).firstMatch
+    }
+
+    /// Taps the value below the middle of a wheel, which steps up by one.
+    private func stepUp(_ wheel: XCUIElement) {
+        wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+    }
+
+    private func assertValue(_ element: XCUIElement, _ value: String, _ message: String = "",
+                             file: StaticString = #filePath, line: UInt = #line) {
+        let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        let result = XCTWaiter.wait(for: [matches], timeout: 10)
+        XCTAssertEqual(result, .completed, "\(message) expected \(value), got \(String(describing: element.value))",
+                       file: file, line: line)
+    }
+
+    func testLoggingASetPrefillsTheNextOne() {
+        let app = openWorkout()
+        let reps = wheel("repsWheel", in: app)
 
         // Demo state: bench has 1 working set (185×10) logged; last time set 2 was 185×8 @1.
-        let beat = app.staticTexts["beatTarget"]
-        XCTAssertTrue(beat.waitForExistence(timeout: 5))
-        XCTAssertEqual(beat.label, "Last time: 185×8 @1")
-        XCTAssertEqual(app.staticTexts["repsValue"].label, "8", "prefilled with last time's reps at the same weight")
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 185×8 @1")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 2 of 3")
+        assertValue(reps, "8", "prefilled with last time's reps at the same weight")
 
-        app.buttons["repsPlus"].tap()
-        XCTAssertEqual(app.staticTexts["repsValue"].label, "9")
-
+        stepUp(reps)
+        assertValue(reps, "9")
         app.buttons["logSet"].tap()
-        // Set 3 now targets last time's set 3 (185×8 @1).
-        XCTAssertTrue(app.staticTexts["Set 3"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["× 9"].exists)
+
+        let logged = app.buttons["set-2"]
+        XCTAssertTrue(logged.waitForExistence(timeout: 5))
+        XCTAssertTrue(logged.label.contains("185 × 9"), "got \(logged.label)")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 3 of 3")
         snap("06-after-logging")
     }
 
-    func testTemplateEditPersistsWhenChosen() {
-        let app = launch()
-        let resume = app.descendants(matching: .any)["resumeWorkout"]
-        XCTAssertTrue(resume.waitForExistence(timeout: 10))
-        resume.tap()
+    func testFinishingAnExerciseFoldsItAndOpensTheNext() {
+        let app = openWorkout()
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-2"].waitForExistence(timeout: 5))
+        app.buttons["logSet"].tap()
 
+        let folded = app.buttons["open-Bench Press"]
+        XCTAssertTrue(folded.waitForExistence(timeout: 5), "bench folds once its 3 sets are done")
+        XCTAssertEqual(app.staticTexts["composerExercise"].label, "Chest-Supported Row")
+        snap("11-next-exercise")
+
+        folded.tap()
+        XCTAssertTrue(app.buttons["set-3"].waitForExistence(timeout: 5), "a finished exercise opens again")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Extra set")
+    }
+
+    func testChangingTheWeightSuggestsReps() {
+        let app = openWorkout()
+        let weight = wheel("weightWheel", in: app)
+        let reps = wheel("repsWheel", in: app)
+        assertValue(weight, "185")
+        stepUp(weight)
+        assertValue(weight, "190")
+        assertValue(reps, "7", "heavier means fewer reps")
+    }
+
+    func testWheelSpins() {
+        let app = openWorkout()
+        let weight = wheel("weightWheel", in: app)
+        assertValue(weight, "185")
+        weight.swipeUp()
+        snap("12-wheel-after-swipe")
+        XCTAssertNotEqual(weight.value as? String, "185", "the wheel spins")
+    }
+
+    func testTypingReplacesTheNumber() {
+        let app = openWorkout()
+        wheel("weightWheel", in: app).tap()
+        XCTAssertTrue(app.buttons["key1"].waitForExistence(timeout: 5))
+        snap("13-keypad")
+        for key in ["key1", "key8", "key7"] { app.buttons[key].tap() }
+        app.buttons["keyNext"].tap()
+        app.buttons["keyDelete"].tap()
+        app.buttons["key6"].tap()
+        app.buttons["keyNext"].tap()
+
+        assertValue(wheel("weightWheel", in: app), "187", "a weight between steps is kept")
+        assertValue(wheel("repsWheel", in: app), "6")
+    }
+
+    func testRestCanBeAdjustedAndSkipped() {
+        let app = openWorkout()
+        // 95 s into a 3:00 rest.
+        let time = app.staticTexts["restTime"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        let before = seconds(time.label)
+        for _ in 0..<4 { app.buttons["restPlus"].tap() }
+        XCTAssertGreaterThan(seconds(time.label), before + 20, "60 seconds added, minus the time the taps took")
+        app.buttons["restSkip"].tap()
+        XCTAssertTrue(app.buttons["restSkip"].waitForNonExistence(timeout: 5))
+        snap("14-rest-over")
+    }
+
+    private func seconds(_ clock: String) -> Int {
+        clock.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    func testTappingTheTitleShowsTheWholeWorkout() {
+        let app = openWorkout()
+        app.staticTexts["plan-Bench Press"].tap()
+        XCTAssertTrue(app.buttons["open-Bench Press"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-Lateral Raise"].exists)
+        XCTAssertTrue(app.buttons["logSet"].exists, "the logger stays")
+        snap("18-overview")
+    }
+
+    func testEditingASetAndLeavingANote() {
+        let app = openWorkout()
+        app.buttons["set-1"].tap()
+        XCTAssertTrue(app.buttons["Delete set"].waitForExistence(timeout: 5))
+        snap("19-edit-set")
+        app.buttons["Cancel"].tap()
+
+        app.buttons["note-Bench Press"].tap()
+        let field = app.descendants(matching: .any).matching(identifier: "quickNoteField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(", seat on 4")
+        snap("20-note")
+        app.buttons["quickNoteSave"].tap()
+        XCTAssertTrue(app.staticTexts["Next time: Try 190 for the first set, seat on 4"].waitForExistence(timeout: 5))
+    }
+
+    func testFinishShowsASummary() {
+        let app = openWorkout()
+        app.buttons["finishWorkout"].tap()
+        let confirm = app.buttons["confirmFinish"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        snap("15-finish")
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["resumeWorkout"].exists)
+        snap("16-home-idle")
+    }
+
+    func testTemplateEditPersistsWhenChosen() {
+        let app = openWorkout()
         app.buttons["menu-Bench Press"].tap()
         app.buttons["Add set (4)"].tap()
         let updateTemplate = app.buttons["Today + update template"]
@@ -111,7 +238,9 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("07-edit-scope")
         updateTemplate.tap()
 
-        XCTAssertTrue(app.staticTexts["1/4 sets · 4 × 6–10 · rest 3:00"].waitForExistence(timeout: 5))
+        let plan = app.staticTexts["plan-Bench Press"]
+        let updated = expectation(for: NSPredicate(format: "label BEGINSWITH %@", "1/4 sets"), evaluatedWith: plan)
+        wait(for: [updated], timeout: 5)
     }
 
     func testRevokedLoginOffersPairAgain() {

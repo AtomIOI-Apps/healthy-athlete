@@ -8,17 +8,19 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Feature | Where |
 |---|---|
 | Templates (exercises, sets × rep range, rest), reorder, edit | Workout tab → Templates |
-| Live workout card on the home screen: current set, last set time, rest countdown | Workout tab |
-| One-tap set logging, prefilled from today's previous set / last time | `SetComposer` + `AthleteKit/Prefill` |
-| "Last time: 185×8 @1" target for each set + full last-session line per exercise | `ActiveWorkoutView` |
-| RIR wheel (0 1 2 3 4 5+) | `RIRDial` |
-| Last set "6:42 PM · 2:15 ago", rest timer starts automatically, notification when rest is up | `LastSetLine`, `RestNotifications` |
+| Live workout card on the home screen: what's next, progress, rest countdown | Workout tab |
+| One-tap set logging, prefilled from today's previous set / last time, always at the bottom of the screen | `SetComposer` + `AthleteKit/Prefill` |
+| Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
+| Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |
+| Finished exercises fold to one line and the next one opens | `ExerciseCard`, `AthleteKit/NextUp` |
+| Last time's sets beside today's, set by set | `ExerciseCard` |
+| Rest timer starts automatically, −15 / +15 / skip, last set's clock time, notification that names the next exercise | `RestIsland`, `RestNotifications` |
 | Pinned form cue (always shown) + one-time "next time" note | Exercise ⋯ → Notes & history |
 | Mid-workout edits (sets, reps/rest, swap, add, remove, reorder) → **Just today** or **Today + update template** | Exercise ⋯ menu |
 | Warm-up sets (excluded from "last time" and prefill) | Warm-up toggle |
 | History per session and per exercise, edit or delete any logged set | History / Exercises tabs |
 
-Planned next (v1.1): Lock Screen Live Activity / Dynamic Island, reps suggestion when you change the weight.
+Planned next: Lock Screen Live Activity / Dynamic Island.
 
 ### Possible later: procedural exercise animations
 Idea from Repio ([thread](https://x.com/kostyabash/status/2126234542465863797)): instead of GIFs or videos, every exercise ships as a tiny motion file (1–3 KB of joint keyframes plus equipment), and the app draws a rotatable 3D mannequin at runtime. Repio fits 80 exercises in about 200 KB. Not scheduled.
@@ -57,7 +59,7 @@ SwiftUI/SwiftData code can only be compiled in CI. Put `[ui]` in a commit messag
 Built entirely on GitHub-hosted macOS runners; signing material lives only in GitHub Actions secrets.
 
 - **Push to `main`** → one job: AthleteKit unit tests → archive → sign (Xcode cloud signing via the App Store Connect API key) → upload to TestFlight. ~12–15 min, then Apple processing (5–30 min). Doc-only pushes (`*.md`) don't build.
-- **UI tests + screenshots** only on pull requests, manual dispatch (`ui_tests`), or a commit message containing `[ui]`.
+- **UI tests + screenshots** (plus the unit tests) on pull requests, manual dispatch (`ui_tests`), or a commit message containing `[ui]`.
 - Without the ASC secrets the ship job does an unsigned Simulator build, so compile errors still show up.
 - Newer pushes cancel an in-flight build on the same branch.
 - Build number = `run_number * 10 + run_attempt`.

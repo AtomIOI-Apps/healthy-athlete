@@ -13,17 +13,17 @@ enum RestNotifications {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    static func schedule(after seconds: Int, exerciseName: String) {
+    static func schedule(at date: Date, body: String) {
         guard !isDisabled else { return }
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
+        cancel()
+        let seconds = date.timeIntervalSinceNow
         guard seconds > 0 else { return }
         let content = UNMutableNotificationContent()
         content.title = "Rest's up"
-        content.body = "Next set: \(exerciseName)"
+        content.body = body
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(seconds), repeats: false)
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
     static func cancel() {

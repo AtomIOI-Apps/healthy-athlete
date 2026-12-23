@@ -47,13 +47,57 @@ enum WorkoutActions {
         context.insert(set)
         set.item = item
         try? context.save()
-        RestNotifications.schedule(after: item.restSeconds, exerciseName: item.displayName)
+        if let session = item.session { refreshRestNotification(for: session) }
         return set
     }
 
     static func delete(_ set: LoggedSet, in context: ModelContext) {
+        let session = set.item?.session
         context.delete(set)
         try? context.save()
+        if let session, session.isActive { refreshRestNotification(for: session) }
+    }
+
+    // MARK: Rest and what's next
+
+    /// The exercise to do now or after the current rest; nil when every planned set is done.
+    static func upNext(in session: WorkoutSession) -> SessionItem? {
+        let items = session.orderedItems
+        let plan = items.map { PlanProgress(id: $0.id, done: $0.workingSetCount, target: $0.targetSets) }
+        let id = NextUp.after(session.lastSet?.item?.id, in: plan)
+        return items.first { $0.id == id }
+    }
+
+    /// Adds or removes rest for the set you just logged. The plan keeps its own rest time.
+    static func adjustRest(by delta: Int, in session: WorkoutSession, focus: SessionItem?, context: ModelContext) {
+        guard let last = session.lastSet else { return }
+        last.restOverrideSeconds = Rest.adjustedTarget(
+            last.restSeconds, elapsed: Date().timeIntervalSince(last.completedAt), by: delta)
+        try? context.save()
+        refreshRestNotification(for: session, focus: focus)
+    }
+
+    static func skipRest(in session: WorkoutSession, context: ModelContext) {
+        session.lastSet?.restOverrideSeconds = 0
+        try? context.save()
+        RestNotifications.cancel()
+    }
+
+    /// Points the pending rest notification at the current rest end and the exercise that's
+    /// really next: `focus` (the one open on screen) or, without it, the next one in the plan.
+    static func refreshRestNotification(for session: WorkoutSession, focus: SessionItem? = nil) {
+        guard session.isActive, let last = session.lastSet, last.restSeconds > 0 else {
+            RestNotifications.cancel()
+            return
+        }
+        let body: String
+        if let next = focus ?? upNext(in: session) {
+            body = next.isFinished ? "Next: \(next.displayName)"
+                : "Next: \(next.displayName), set \(next.workingSetCount + 1) of \(next.targetSets)"
+        } else {
+            body = "That was your last planned set."
+        }
+        RestNotifications.schedule(at: last.completedAt.addingTimeInterval(TimeInterval(last.restSeconds)), body: body)
     }
 
     // MARK: History
@@ -70,6 +114,13 @@ enum WorkoutActions {
         }
         guard let best = History.lastPerformance(in: records, excludingSession: session?.id) else { return nil }
         return candidates.first { $0.session?.id == best.sessionID }
+    }
+
+    /// Every set of this exercise from finished sessions other than `session`.
+    static func priorSets(of exercise: Exercise?, excluding session: WorkoutSession?) -> [SetValue] {
+        (exercise?.sessionItems ?? [])
+            .filter { $0.session?.endedAt != nil && $0.session?.id != session?.id }
+            .flatMap { ($0.sets ?? []).map(\.value) }
     }
 
     // MARK: Notes

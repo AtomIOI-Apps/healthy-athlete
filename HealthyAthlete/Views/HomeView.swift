@@ -73,6 +73,7 @@ struct HomeView: View {
                     } label: {
                         Label("New template", systemImage: "plus")
                     }
+                    .listRowBackground(Theme.card)
                 } header: {
                     Text("Templates")
                 } footer: {
@@ -85,8 +86,10 @@ struct HomeView: View {
                     Button { start(nil) } label: {
                         Label("Empty workout", systemImage: "bolt")
                     }
+                    .listRowBackground(Theme.card)
                 }
             }
+            .themedList()
             .navigationTitle("Healthy Athlete")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -127,6 +130,7 @@ struct HomeView: View {
     private func begin(_ template: WorkoutTemplate?) {
         RestNotifications.requestPermission()
         WorkoutActions.start(template: template, in: context)
+        Haptics.logged()
         showWorkout = true
     }
 
@@ -146,23 +150,41 @@ private struct TemplateRow: View {
     let onStart: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(template.name).font(.headline)
-                Text(summary)
+                Text(template.name).font(.system(.headline, design: .rounded, weight: .bold))
+                Text(details)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(exercises)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
-            Spacer()
-            Button("Start", action: onStart)
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("start-\(template.name)")
+            Spacer(minLength: 0)
+            Button(action: onStart) {
+                Image(systemName: "play.fill")
+                    .font(.title3)
+                    .foregroundStyle(.black)
+                    .frame(width: 50, height: 50)
+                    .background(Theme.accent, in: Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Start \(template.name)")
+            .accessibilityIdentifier("start-\(template.name)")
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .listRowBackground(Theme.card)
     }
 
-    private var summary: String {
+    private var details: String {
+        let sets = template.orderedItems.reduce(0) { $0 + $1.targetSets }
+        let count = "\(sets) \(sets == 1 ? "set" : "sets")"
+        guard let last = (template.sessions ?? []).compactMap(\.endedAt).max() else { return count }
+        return "\(count) · done \(last.formatted(.relative(presentation: .named)))"
+    }
+
+    private var exercises: String {
         let names = template.orderedItems.compactMap { $0.exercise?.name }
         return names.isEmpty ? "No exercises yet" : names.joined(separator: " · ")
     }
@@ -174,32 +196,41 @@ struct LiveWorkoutCard: View {
 
     var body: some View {
         let lastSet = session.lastSet
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(session.name).font(.title3.bold())
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        let next = WorkoutActions.upNext(in: session)
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(session.name).font(.system(.title2, design: .rounded, weight: .bold))
+                    Spacer()
                     Text(Format.duration(ctx.date.timeIntervalSince(session.startedAt)))
-                        .monospacedDigit()
+                        .font(.number(.headline, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
-            }
-            if let item = lastSet?.item {
-                Text("\(item.displayName): \(Format.set(lastSet!.value))")
-                    .font(.subheadline)
-            }
-            LastSetLine(lastSetAt: lastSet?.completedAt, restSeconds: lastSet?.item?.restSeconds, compact: true)
-            HStack {
-                Text(Format.setsLogged(session.allSets.filter { !$0.isWarmup }.count))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Label("Resume", systemImage: "chevron.right")
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline.bold())
+                if let next {
+                    Text("Next: \(next.displayName), set \(next.workingSetCount + 1) of \(next.targetSets)")
+                        .font(.subheadline)
+                }
+                ProgressView(value: Double(session.plannedSetsDone), total: Double(max(1, session.plannedSetCount)))
+                    .tint(Theme.accent)
+                HStack {
+                    if let rest = Rest.state(lastSetAt: lastSet?.completedAt, targetSeconds: lastSet?.restSeconds, now: ctx.date) {
+                        Text(rest.isDone ? "Last set \(Format.duration(rest.elapsed)) ago" : "Rest \(Format.duration(rest.remaining ?? 0))")
+                            .font(.number(.subheadline))
+                            .foregroundStyle(rest.isDone ? Theme.done : Theme.accent)
+                    } else {
+                        Text("No sets logged yet").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Text("Resume")
+                        Image(systemName: "chevron.right")
+                    }
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(Theme.accent)
+                }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
+        .listRowBackground(Theme.card)
     }
 }
