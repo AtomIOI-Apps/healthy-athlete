@@ -105,14 +105,47 @@ public struct SyncOp: Codable, Equatable, Sendable {
     }
 }
 
-/// Everything that must survive a relaunch: what was queued last per record, and
-/// the ops not yet acknowledged by the server.
+/// An op the server refused on its own merits, set aside so the rest can go out.
+public struct SyncRejection: Codable, Equatable, Sendable {
+    public let op: SyncOp
+    public let reason: String
+}
+
+/// Everything that must survive a relaunch: what was queued last per record, the ops
+/// not yet acknowledged by the server, and the ones it refused.
 public struct SyncState: Codable, Equatable, Sendable {
     public var sent: [String: UInt64] = [:]
     public var outbox: [SyncOp] = []
     public var lastClock: Int64 = 0
+    public var rejected: [SyncRejection] = []
 
     public init() {}
+
+    /// Missing keys fall back to defaults, so files written by older builds still load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sent = try c.decodeIfPresent([String: UInt64].self, forKey: .sent) ?? [:]
+        outbox = try c.decodeIfPresent([SyncOp].self, forKey: .outbox) ?? []
+        lastClock = try c.decodeIfPresent(Int64.self, forKey: .lastClock) ?? 0
+        rejected = try c.decodeIfPresent([SyncRejection].self, forKey: .rejected) ?? []
+    }
+}
+
+/// Chooses how many ops go in each request. When the server refuses a batch, it halves
+/// the size until the refused op is alone, then grows back.
+public struct SyncBatchSizer: Equatable, Sendable {
+    public private(set) var limit = SyncEngine.maxBatch
+
+    public init() {}
+
+    public mutating func accepted() { limit = min(limit * 2, SyncEngine.maxBatch) }
+
+    /// Returns true when the batch was a single op, so that op is the one to set aside.
+    public mutating func refused(batchCount: Int) -> Bool {
+        guard batchCount > 1 else { return true }
+        limit = batchCount / 2
+        return false
+    }
 }
 
 public enum SyncEngine {
@@ -148,6 +181,7 @@ public enum SyncEngine {
         guard !ops.isEmpty else { return }
         let keys = Set(ops.map(\.key))
         state.outbox.removeAll { keys.contains($0.key) }
+        state.rejected.removeAll { keys.contains($0.op.key) }
         state.outbox.append(contentsOf: ops)
     }
 
@@ -160,6 +194,31 @@ public enum SyncEngine {
     public static func acknowledge(_ sent: [SyncOp], state: inout SyncState) {
         let done = Set(sent.map { "\($0.key)@\($0.updatedAt)" })
         state.outbox.removeAll { done.contains("\($0.key)@\($0.updatedAt)") }
+    }
+
+    /// HTTP statuses that mean "this content is not acceptable", as opposed to a login,
+    /// network or server problem where sending the same thing later can work.
+    public static func isRefusal(status: Int) -> Bool { [400, 413, 422].contains(status) }
+
+    /// Moves a refused op out of the queue. If the record was edited while the request was
+    /// in flight, the newer op stays queued and nothing is set aside.
+    public static func setAside(_ op: SyncOp, reason: String, state: inout SyncState) {
+        guard let i = state.outbox.firstIndex(where: { $0.key == op.key && $0.updatedAt == op.updatedAt }) else { return }
+        state.outbox.remove(at: i)
+        state.rejected.append(SyncRejection(op: op, reason: reason))
+    }
+
+    /// Puts refused ops back at the front of the queue for another try.
+    public static func retryRejected(_ state: inout SyncState) {
+        state.outbox.insert(contentsOf: state.rejected.map(\.op), at: 0)
+        state.rejected = []
+    }
+
+    /// After pairing again: the next reconcile re-sends every record still in scope and
+    /// still notices deletions, in case the server lost data. Pending ops are kept.
+    public static func markAllForResend(_ state: inout SyncState) {
+        retryRejected(&state)
+        state.sent = state.sent.mapValues { _ in 0 }
     }
 
     public static func body(for ops: [SyncOp]) throws -> Data {

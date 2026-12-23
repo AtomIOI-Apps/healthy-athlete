@@ -7,9 +7,9 @@ final class HealthyAthleteUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo"]
+        app.launchArguments = ["-demo"] + extra
         app.launch()
         return app
     }
@@ -112,5 +112,19 @@ final class HealthyAthleteUITests: XCTestCase {
         updateTemplate.tap()
 
         XCTAssertTrue(app.staticTexts["1/4 sets · 4 × 6–10 · rest 3:00"].waitForExistence(timeout: 5))
+    }
+
+    func testRevokedLoginOffersPairAgain() {
+        let app = launch(["-demo-sync", "-coachSync.server", "sync.example.com"])
+        XCTAssertTrue(app.buttons["coachSync"].waitForExistence(timeout: 10))
+        app.buttons["coachSync"].tap()
+        let code = app.textFields["syncCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "can pair again without disconnecting")
+        XCTAssertTrue(app.buttons["Disconnect"].exists)
+        XCTAssertFalse(app.buttons["syncConnect"].isEnabled)
+        snap("11-coach-sync-pair-again")
+        code.tap()
+        code.typeText("ABCD-EFGH")
+        XCTAssertTrue(app.buttons["syncConnect"].isEnabled)
     }
 }
