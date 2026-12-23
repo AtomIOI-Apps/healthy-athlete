@@ -60,7 +60,8 @@ enum DemoData {
             let benchWeight: Double = daysAgo < -5 ? 180 : 185
             let plans: [(Exercise, [(Double, Int, Int)])] = [
                 (bench, [(benchWeight, 9, 2), (benchWeight, 8, 1), (benchWeight, daysAgo < -5 ? 7 : 8, 1)]),
-                (row, [(140, 12, 2), (140, 11, 2), (140, 10, 1)]),
+                // The first session's row was on another machine.
+                (row, daysAgo < -5 ? [(110, 12, 2), (110, 11, 1), (110, 10, 1)] : [(140, 12, 2), (140, 11, 2), (140, 10, 1)]),
                 (incline, [(60, 11, 2), (60, 10, 2), (60, 9, 1)]),
                 (lateral, [(20, 15, 2), (20, 14, 1), (20, 13, 1)]),
             ]
@@ -68,9 +69,11 @@ enum DemoData {
                 let item = SessionItem(position: i, exercise: plan.0, restSeconds: plan.0.defaultRestSeconds)
                 context.insert(item)
                 item.session = s
+                if plan.0 === row { item.machine = daysAgo < -5 ? "Hoist" : "Hammer Strength" }
                 for (j, set) in plan.1.enumerated() {
                     let logged = LoggedSet(weight: set.0, reps: set.1, rir: set.2, isWarmup: false,
                                            completedAt: start.addingTimeInterval(Double(i * 12 + j * 3) * 60))
+                    logged.machine = item.machine
                     context.insert(logged)
                     logged.item = item
                 }

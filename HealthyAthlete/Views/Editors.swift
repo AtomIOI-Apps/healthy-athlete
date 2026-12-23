@@ -115,6 +115,7 @@ struct EditSetView: View {
     @State private var reps: Int = 0
     @State private var rir: Int = Prefill.defaultRIR
     @State private var isWarmup = false
+    @State private var machine: String?
 
     var body: some View {
         NavigationStack {
@@ -124,6 +125,12 @@ struct EditSetView: View {
                               increment: set.item?.exercise?.weightIncrement ?? 5)
                         .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
                     Toggle("Warm-up", isOn: $isWarmup)
+                    if machines.contains(where: { $0 != nil }) {
+                        Picker("Machine", selection: $machine) {
+                            ForEach(machines, id: \.self) { Text($0 ?? Self.unnamed).tag($0) }
+                        }
+                        .accessibilityIdentifier("setMachine")
+                    }
                 } footer: {
                     Text("Logged \(set.completedAt.formatted(date: .abbreviated, time: .shortened))")
                 }
@@ -146,6 +153,7 @@ struct EditSetView: View {
                         // A set logged without RIR stays that way unless you set one.
                         if set.rir != nil || rir != Prefill.defaultRIR { set.rir = rir }
                         set.isWarmup = isWarmup
+                        set.machine = machine
                         try? context.save()
                         Haptics.logged()
                         dismiss()
@@ -157,11 +165,17 @@ struct EditSetView: View {
                 reps = set.reps
                 rir = set.rir ?? Prefill.defaultRIR
                 isWarmup = set.isWarmup
+                // The list has one spelling per machine, so pick that one.
+                machine = machines.first { Machines.same($0, set.machine) } ?? set.machine
             }
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Theme.sheet)
     }
+
+    private static var unnamed: String { "Not named" }
+
+    private var machines: [String?] { self.set.item.map { WorkoutActions.machines(for: $0) } ?? [] }
 }
 
 /// Jot down one thing to remember the next time you do this exercise.
@@ -264,8 +278,11 @@ struct ExerciseDetailView: View {
                         Text(item.session?.startedAt.formatted(date: .abbreviated, time: .omitted) ?? "")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(Format.sets(item.orderedSets.map(\.value)))
-                            .font(.subheadline.monospacedDigit())
+                        ForEach(item.machinesUsed.reversed(), id: \.self) { machine in
+                            let sets = Format.sets(Machines.sets(item.orderedSets.map(\.value), on: machine))
+                            Text([machine, sets].compactMap(\.self).joined(separator: ": "))
+                                .font(.subheadline.monospacedDigit())
+                        }
                     }
                 }
             }

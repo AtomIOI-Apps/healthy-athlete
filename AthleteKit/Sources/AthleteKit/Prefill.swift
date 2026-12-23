@@ -8,6 +8,9 @@ public struct SetSuggestion: Equatable, Sendable {
     public var rir: Int
     /// Last time's working set at the same position, shown as the number to beat.
     public var lastTimeSameSet: SetValue?
+    /// Where the weight wheel starts when `weight` is nil: only a place to turn from, never a
+    /// number to match, because it comes from another machine.
+    public var startingWeight: Double?
 
     public init(weight: Double?, reps: Int, rir: Int, lastTimeSameSet: SetValue?) {
         self.weight = weight

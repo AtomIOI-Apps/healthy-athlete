@@ -67,6 +67,12 @@ final class LiveWorkout {
         draft = SetDraft(itemID: item.id, loggedSets: item.sets?.count ?? 0, suggestion: WorkoutActions.suggestion(for: item))
     }
 
+    /// Puts the next sets on another machine, with that machine's numbers.
+    func setMachine(_ machine: String?, on item: SessionItem, in context: ModelContext) {
+        WorkoutActions.setMachine(machine, on: item, in: context)
+        if draft.itemID == item.id { resetDraft(for: item) }
+    }
+
     /// Logs the draft on `item`, then moves on: the same exercise until it's done, then the next one.
     @discardableResult
     func log(on item: SessionItem, in context: ModelContext) -> LoggedSet {
@@ -171,6 +177,7 @@ final class LiveWorkout {
         return .init(
             next: item.map {
                 .init(exercise: $0.displayName, setLabel: $0.nextSetLabel(isWarmup: draft.isWarmup),
+                      machine: $0.machine,
                       lastTime: draft.isWarmup ? nil : WorkoutActions.suggestion(for: $0).lastTimeSameSet.map(Format.set))
             },
             rest: session.lastSet.map {

@@ -15,6 +15,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
 | Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |
 | Finishing an exercise opens the next one | `AthleteKit/NextUp` |
+| Machines per exercise: switch mid-workout, and last time, suggestions and records stay separate for each one | `MachineSheet`, `AthleteKit/Machines` |
 | Last time's sets beside today's, set by set | `ExerciseCard` |
 | Rest timer starts automatically, −15 / +15 / skip, last set's clock time, notification that names the next exercise | `RestIsland`, `RestNotifications` |
 | Pinned form cue (always shown) + one-time "next time" note | Exercise ⋯ → Notes & history |

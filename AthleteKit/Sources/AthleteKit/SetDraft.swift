@@ -20,7 +20,7 @@ public struct SetDraft: Codable, Hashable, Sendable {
     public init(itemID: UUID, loggedSets: Int, suggestion: SetSuggestion) {
         self.itemID = itemID
         self.loggedSets = loggedSets
-        weight = suggestion.weight ?? 0
+        weight = suggestion.weight ?? suggestion.startingWeight ?? 0
         reps = suggestion.reps
         rir = suggestion.rir
         reference = suggestion.weight.map { SetValue(weight: $0, reps: suggestion.reps, rir: suggestion.rir) }

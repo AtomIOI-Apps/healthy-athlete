@@ -53,12 +53,18 @@ struct SetComposer: View {
                 .layoutPriority(1)
                 .accessibilityIdentifier("composerSet")
             Spacer(minLength: 8)
-            if !draft.isWarmup, let beat = WorkoutActions.suggestion(for: item).lastTimeSameSet {
+            let suggestion = WorkoutActions.suggestion(for: item)
+            if !draft.isWarmup, let beat = suggestion.lastTimeSameSet {
                 Text("Last \(Format.set(beat))")
                     .font(.number(.subheadline))
                     .foregroundStyle(Theme.accent)
                     .layoutPriority(1)
                     .accessibilityIdentifier("beatTarget")
+            } else if !draft.isWarmup, suggestion.startingWeight != nil {
+                Text(item.machine.map { "First time on \($0)" } ?? "First time on this machine")
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("firstTimeOnMachine")
             }
         }
         .lineLimit(1)

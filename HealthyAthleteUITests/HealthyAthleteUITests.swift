@@ -248,6 +248,97 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Next time: Try 190 for the first set, seat on 4"].waitForExistence(timeout: 5))
     }
 
+    // MARK: Machines
+
+    private func identified(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: name).firstMatch
+    }
+
+    func testEachMachineKeepsItsNumbers() {
+        let app = openWorkout()
+        app.buttons["showWorkout"].tap()
+        let row = app.buttons["open-Chest-Supported Row"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+
+        // Last time was on the Hammer Strength, the time before on the Hoist.
+        let machine = app.buttons["machine-Chest-Supported Row"]
+        XCTAssertTrue(machine.waitForExistence(timeout: 5))
+        XCTAssertEqual(machine.label, "Machine: Hammer Strength", "starts on the one used last")
+        assertValue(wheel("weightWheel", in: app), "140")
+
+        machine.tap()
+        let hoist = identified("pick-Hoist", in: app)
+        XCTAssertTrue(hoist.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap("23-machines")
+        hoist.tap()
+        assertValue(wheel("weightWheel", in: app), "110", "the Hoist's own numbers")
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 110×12 @2")
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-1"].waitForExistence(timeout: 5))
+
+        machine.tap()
+        let hammer = identified("pick-Hammer Strength", in: app)
+        XCTAssertTrue(hammer.waitForExistence(timeout: 5))
+        hammer.tap()
+        assertValue(wheel("weightWheel", in: app), "140")
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 140×12 @2", "first set on this machine")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 2 of 3", "still the same exercise")
+        XCTAssertTrue(app.buttons["set-1"].label.contains("Hoist"), "got \(app.buttons["set-1"].label)")
+        Thread.sleep(forTimeInterval: 1)
+        snap("24-two-machines")
+    }
+
+    func testNamingMachinesForTheFirstTime() {
+        let app = openWorkout()
+        let machine = app.buttons["machine-Bench Press"]
+        XCTAssertFalse(machine.exists, "no clutter until you name one")
+        app.buttons["menu-Bench Press"].tap()
+        app.buttons["Change machine…"].tap()
+        add("Hammer Strength", in: app)
+        let same = app.alerts.buttons["Same machine"]
+        XCTAssertTrue(same.waitForExistence(timeout: 5))
+        snap("25-earlier-sets")
+        same.tap()
+        XCTAssertTrue(machine.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 185×8 @1", "earlier sets came along")
+
+        machine.tap()
+        add("Hoist", in: app)
+        let first = app.staticTexts["firstTimeOnMachine"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.label, "First time on Hoist")
+        XCTAssertTrue(app.buttons["set-1"].label.contains("Hammer Strength"), "logged sets stay on their machine")
+        Thread.sleep(forTimeInterval: 1)
+        snap("26-first-time")
+
+        // Renaming one to the other's name combines them.
+        machine.tap()
+        let rename = app.buttons["Rename Hoist"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        rename.tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "hammer strength")
+        app.alerts.buttons["Save"].tap()
+        let combine = app.alerts.buttons["Combine"]
+        XCTAssertTrue(combine.waitForExistence(timeout: 5))
+        combine.tap()
+        XCTAssertTrue(rename.waitForNonExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["beatTarget"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 185×8 @1")
+    }
+
+    private func add(_ name: String, in app: XCUIApplication) {
+        let field = identified("newMachine", in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(name)
+        app.buttons["addMachine"].tap()
+    }
+
     func testFinishShowsASummary() {
         let app = openWorkout()
         app.buttons["finishWorkout"].tap()

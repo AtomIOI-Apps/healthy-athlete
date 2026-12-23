@@ -19,6 +19,7 @@ enum WorkoutActions {
             item.targetReps = t.targetReps
             item.targetRIR = t.targetRIR
             item.targetNote = t.targetNote
+            item.machine = lastMachine(for: t.exercise, excluding: session)
             context.insert(item)
             item.session = session
         }
@@ -44,6 +45,7 @@ enum WorkoutActions {
     static func logSet(on item: SessionItem, weight: Double, reps: Int, rir: Int?, isWarmup: Bool,
                        in context: ModelContext) -> LoggedSet {
         let set = LoggedSet(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
+        set.machine = item.machine
         context.insert(set)
         set.item = item
         try? context.save()
@@ -102,25 +104,27 @@ enum WorkoutActions {
 
     // MARK: History
 
-    /// The numbers to start from for the exercise's next working set.
+    /// The numbers to start from for the exercise's next working set on its machine.
     static func suggestion(for item: SessionItem) -> SetSuggestion {
-        let lastTime = lastPerformance(of: item.exercise, excluding: item.session)?.orderedSets.map(\.value) ?? []
-        return Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
-                                  target: item.target)
+        Machines.suggestion(
+            on: item.machine,
+            today: item.orderedSets.map(\.value),
+            lastTime: lastPerformance(of: item.exercise, on: item.machine, excluding: item.session)?.sets ?? [],
+            elsewhere: priorSets(of: item.exercise, excluding: item.session),
+            targetRepMin: item.repMin,
+            target: item.target)
     }
 
-    /// Last finished session's sets for this exercise, excluding the current session.
-    static func lastPerformance(of exercise: Exercise?, excluding session: WorkoutSession?) -> SessionItem? {
-        guard let exercise else { return nil }
-        let candidates = (exercise.sessionItems ?? []).filter { $0.session != nil }
-        let records = candidates.map { item in
-            PerformanceRecord(sessionID: item.session!.id,
-                              sessionStartedAt: item.session!.startedAt,
-                              sessionFinished: item.session!.endedAt != nil,
-                              sets: item.orderedSets.map(\.value))
+    /// Last finished session's sets for this exercise on this machine, excluding the current session.
+    static func lastPerformance(of exercise: Exercise?, on machine: String?,
+                                excluding session: WorkoutSession?) -> PerformanceRecord? {
+        let records = (exercise?.sessionItems ?? []).compactMap { item in
+            item.session.map {
+                PerformanceRecord(sessionID: $0.id, sessionStartedAt: $0.startedAt, sessionFinished: $0.endedAt != nil,
+                                  sets: item.orderedSets.map(\.value))
+            }
         }
-        guard let best = History.lastPerformance(in: records, excludingSession: session?.id) else { return nil }
-        return candidates.first { $0.session?.id == best.sessionID }
+        return History.lastPerformance(in: records, excludingSession: session?.id, machine: machine)
     }
 
     /// Every set of this exercise from finished sessions other than `session`.
@@ -128,6 +132,36 @@ enum WorkoutActions {
         (exercise?.sessionItems ?? [])
             .filter { $0.session?.endedAt != nil && $0.session?.id != session?.id }
             .flatMap { ($0.sets ?? []).map(\.value) }
+    }
+
+    // MARK: Machines
+
+    /// The machine you used most recently for this exercise, which a new workout starts on.
+    static func lastMachine(for exercise: Exercise?, excluding session: WorkoutSession?) -> String? {
+        Machines.used(in: priorSets(of: exercise, excluding: session)).first ?? nil
+    }
+
+    /// Every machine this exercise has been done on, most recent first, plus the one chosen now.
+    static func machines(for item: SessionItem) -> [String?] {
+        let all = (item.exercise?.sessionItems ?? []).flatMap { ($0.sets ?? []).map(\.value) }
+        let used = Machines.used(in: all)
+        return used.contains { Machines.same($0, item.machine) } ? used : [item.machine] + used
+    }
+
+    /// The next sets go on `machine`. Sets already logged stay on theirs.
+    static func setMachine(_ machine: String?, on item: SessionItem, in context: ModelContext) {
+        item.machine = machine
+        try? context.save()
+    }
+
+    /// Renames a machine everywhere this exercise used it. `old` nil names the sets that have none;
+    /// a `new` that's already in use combines the two.
+    static func renameMachine(_ old: String?, to new: String, of exercise: Exercise, in context: ModelContext) {
+        for item in exercise.sessionItems ?? [] {
+            if Machines.same(item.machine, old) { item.machine = new }
+            for set in item.sets ?? [] where Machines.same(set.machine, old) { set.machine = new }
+        }
+        try? context.save()
     }
 
     // MARK: Notes
@@ -177,12 +211,14 @@ enum WorkoutActions {
                 if item.exercise?.id != p.exerciseID, let ex = exercise(p.exerciseID, context) {
                     item.exercise = ex
                     item.exerciseName = ex.name
+                    item.machine = lastMachine(for: ex, excluding: session)
                     item.clearTarget()  // the coach's target was for the old exercise
                 }
             } else {
                 let item = SessionItem(position: index, exercise: exercise(p.exerciseID, context),
                                        targetSets: p.targetSets, repMin: p.repMin, repMax: p.repMax,
                                        restSeconds: p.restSeconds, id: p.id)
+                item.machine = lastMachine(for: item.exercise, excluding: session)
                 context.insert(item)
                 item.session = session
             }

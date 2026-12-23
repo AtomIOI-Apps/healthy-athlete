@@ -125,6 +125,8 @@ final class SessionItem {
     var targetReps: Int?
     var targetRIR: Int?
     var targetNote: String = ""
+    /// The machine the next set goes on; nil = not named. Each logged set keeps its own.
+    var machine: String?
     var exercise: Exercise?
     var session: WorkoutSession?
 
@@ -144,6 +146,8 @@ final class SessionItem {
 
     var orderedSets: [LoggedSet] { (sets ?? []).sorted { $0.completedAt < $1.completedAt } }
     var workingSetCount: Int { (sets ?? []).filter { !$0.isWarmup }.count }
+    /// Machines with sets in this workout, most recent first; nil = sets without one.
+    var machinesUsed: [String?] { Machines.used(in: (sets ?? []).map(\.value)) }
     var isFinished: Bool { workingSetCount >= targetSets }
     var displayName: String { exercise?.name ?? (exerciseName.isEmpty ? "Deleted exercise" : exerciseName) }
 }
@@ -158,6 +162,8 @@ final class LoggedSet {
     var completedAt: Date = Date()
     /// Rest after this set when you changed it on the timer (0 = skipped); nil = the exercise's rest.
     var restOverrideSeconds: Int?
+    /// The machine it was done on; nil = not named.
+    var machine: String?
     var item: SessionItem?
 
     init(weight: Double, reps: Int, rir: Int?, isWarmup: Bool, completedAt: Date = Date()) {
@@ -169,11 +175,15 @@ final class LoggedSet {
         self.completedAt = completedAt
     }
 
+    /// For lists where sets are on different machines.
+    var machineLabel: String { machine ?? "Machine not named" }
+
     /// How long to rest after this set.
     var restSeconds: Int { restOverrideSeconds ?? item?.restSeconds ?? 0 }
 
     var value: SetValue {
-        SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)
+        SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt,
+                 machine: machine)
     }
 }
 

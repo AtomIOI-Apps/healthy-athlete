@@ -26,6 +26,7 @@ struct ActiveWorkoutView: View {
     /// The list of every exercise, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
+    @State private var machineItem: SessionItem?
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -96,6 +97,7 @@ struct ActiveWorkoutView: View {
                     WorkoutActions.discard(session, in: context)
                 }
             }
+            .sheet(item: $machineItem) { MachineSheet(item: $0) }
             .sheet(item: $noteExercise) { NextTimeNoteSheet(exercise: $0) }
             .sheet(isPresented: $showAddExercise) {
                 ExercisePickerView(excluded: Set(items.compactMap { $0.exercise?.id })) { exercise in
@@ -146,6 +148,7 @@ struct ActiveWorkoutView: View {
                     onEditSet: { editingSet = $0 },
                     onNote: { noteExercise = $0 },
                     onUseTarget: { live.draft.use(item.target) },
+                    onMachine: { machineItem = item },
                     menu: { menu(for: item) }
                 )
                 .id(item.id)
@@ -261,9 +264,9 @@ struct ActiveWorkoutView: View {
         withAnimation(Theme.spring) {
             let set = live.log(on: item, in: context)
             let sets = item.orderedSets
-            let record = Strength.recordIndex(today: sets.map(\.value),
-                                              prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
-            if let record, sets[record].id == set.id { Haptics.celebrate() } else { Haptics.logged() }
+            let records = Machines.recordIndexes(today: sets.map(\.value),
+                                                 prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+            if records.contains(where: { sets[$0].id == set.id }) { Haptics.celebrate() } else { Haptics.logged() }
         }
     }
 
@@ -282,6 +285,7 @@ struct ActiveWorkoutView: View {
             Button { targetsItem = item } label: { Label("Reps & rest…", systemImage: "slider.horizontal.3") }
             Button { notesExercise = item.exercise } label: { Label("Notes & history…", systemImage: "note.text") }
             Divider()
+            Button { machineItem = item } label: { Label("Change machine…", systemImage: "gearshape.2") }
             Button { swapItem = item } label: { Label("Swap exercise…", systemImage: "arrow.left.arrow.right") }
                 .disabled(!(item.sets ?? []).isEmpty)
             Button { request(PendingEdit(title: "Move \(item.displayName) up", edits: [.moveUp(exerciseID: exID)])) } label: {
@@ -338,8 +342,8 @@ private struct FinishSheet: View {
     /// Exercises where today has the best set so far.
     private var records: [String] {
         session.orderedItems.filter { item in
-            Strength.recordIndex(today: item.orderedSets.map(\.value),
-                                 prior: WorkoutActions.priorSets(of: item.exercise, excluding: session)) != nil
+            !Machines.recordIndexes(today: item.orderedSets.map(\.value),
+                                    prior: WorkoutActions.priorSets(of: item.exercise, excluding: session)).isEmpty
         }.map(\.displayName)
     }
 

@@ -45,7 +45,8 @@ struct ExerciseRow<MenuContent: View>: View {
 
     private var summary: String {
         let working = item.orderedSets.map(\.value).filter { !$0.isWarmup }
-        return working.isEmpty ? "\(item.targetText) reps" : Format.sets(working)
+        let sets = working.isEmpty ? "\(item.targetText) reps" : Format.sets(working)
+        return [item.machine, sets].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -57,14 +58,14 @@ struct ExerciseCard<MenuContent: View>: View {
     let onEditSet: (LoggedSet) -> Void
     let onNote: (Exercise) -> Void
     let onUseTarget: () -> Void
+    let onMachine: () -> Void
     @ViewBuilder let menu: () -> MenuContent
 
     @Environment(\.modelContext) private var context
     @State private var contentHeight: CGFloat = .infinity
 
     var body: some View {
-        let last = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)
-        let lastSets = (last?.orderedSets ?? []).map(\.value).filter { !$0.isWarmup }
+        let last = WorkoutActions.lastPerformance(of: item.exercise, on: item.machine, excluding: session)
 
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -73,7 +74,7 @@ struct ExerciseCard<MenuContent: View>: View {
                     VStack(alignment: .leading, spacing: 12) {
                         notes
                         if let target = item.coachTargetText { coachTarget(target) }
-                        setTable(lastSets: lastSets, lastDate: last?.session?.startedAt)
+                        setTable(lastDate: last?.sessionStartedAt)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, Self.fade)
@@ -115,6 +116,7 @@ struct ExerciseCard<MenuContent: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("plan-\(item.displayName)")
+                if let machine = item.machine { machineButton(machine) }
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: onFold)
@@ -130,6 +132,22 @@ struct ExerciseCard<MenuContent: View>: View {
                 .accessibilityLabel("More for \(item.displayName)")
                 .accessibilityIdentifier("menu-\(item.displayName)")
         }
+    }
+
+    private func machineButton(_ machine: String) -> some View {
+        Button(action: onMachine) {
+            HStack(spacing: 5) {
+                Text(machine).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
+            }
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Machine: \(machine)")
+        .accessibilityIdentifier("machine-\(item.displayName)")
     }
 
     private func headerIcon(_ symbol: String) -> some View {
@@ -196,11 +214,17 @@ struct ExerciseCard<MenuContent: View>: View {
 
     // MARK: Sets
 
-    private func setTable(lastSets: [SetValue], lastDate: Date?) -> some View {
+    private func setTable(lastDate: Date?) -> some View {
         let sets = item.orderedSets
         let working = sets.filter { !$0.isWarmup }
-        let record = Strength.recordIndex(today: sets.map(\.value),
-                                          prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+        let records = Machines.recordIndexes(today: sets.map(\.value),
+                                             prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+        // Beside each set, last time's set on the same machine.
+        let lastTimes = Machines.lastTimeRows(working: working.map(\.value), planned: item.targetSets - working.count,
+                                              on: item.machine) {
+            WorkoutActions.lastPerformance(of: item.exercise, on: $0, excluding: session)?.sets ?? []
+        }
+        let namesMachines = sets.contains { !Machines.same($0.machine, item.machine) }
         return VStack(spacing: 0) {
             if let lastDate {
                 HStack {
@@ -219,8 +243,9 @@ struct ExerciseCard<MenuContent: View>: View {
                     Haptics.tap()
                     onEditSet(set)
                 } label: {
-                    SetRow(set: set, number: position.map { $0 + 1 }, isRecord: index == record,
-                           lastTime: position.flatMap { $0 < lastSets.count ? lastSets[$0] : nil })
+                    SetRow(set: set, number: position.map { $0 + 1 }, isRecord: records.contains(index),
+                           lastTime: position.flatMap { lastTimes[$0] },
+                           machine: namesMachines ? set.machineLabel : nil)
                 }
                 .buttonStyle(PressableStyle())
                 .contextMenu {
@@ -234,7 +259,7 @@ struct ExerciseCard<MenuContent: View>: View {
             if working.count < item.targetSets {
                 ForEach(working.count..<item.targetSets, id: \.self) { index in
                     PlannedSetRow(number: index + 1, isNext: index == working.count,
-                                  lastTime: index < lastSets.count ? lastSets[index] : nil)
+                                  lastTime: lastTimes[index])
                         .id(index == working.count ? nextSetID : "set-\(index)")
                 }
             }
@@ -289,18 +314,25 @@ struct SetRow: View {
     let number: Int?
     var isRecord = false
     var lastTime: SetValue?
+    /// Shown under the numbers when the exercise's sets aren't all on one machine.
+    var machine: String?
 
     var body: some View {
         HStack(spacing: 12) {
             SetBadge(number: number, tint: number == nil ? .secondary : Theme.done, filled: number != nil)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(set.weight > 0 ? "\(Format.weight(set.weight)) × \(set.reps)" : "BW × \(set.reps)")
-                    .font(.number(.title3))
-                    .foregroundStyle(number == nil ? .secondary : .primary)
-                if let rir = set.rir, number != nil {
-                    Text("@\(RIR.label(rir))")
-                        .font(.number(.subheadline, weight: .medium))
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(set.weight > 0 ? "\(Format.weight(set.weight)) × \(set.reps)" : "BW × \(set.reps)")
+                        .font(.number(.title3))
+                        .foregroundStyle(number == nil ? .secondary : .primary)
+                    if let rir = set.rir, number != nil {
+                        Text("@\(RIR.label(rir))")
+                            .font(.number(.subheadline, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if let machine {
+                    Text(machine).font(.caption).foregroundStyle(.secondary)
                 }
             }
             if isRecord {

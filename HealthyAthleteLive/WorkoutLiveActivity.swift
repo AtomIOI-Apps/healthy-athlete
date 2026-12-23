@@ -90,8 +90,8 @@ private struct SetTitle: View {
 
     private var detail: String {
         guard let next = context.state.next else { return "\(context.state.setsDone)/\(context.state.setsPlanned) sets" }
-        guard showsLastTime, let last = next.lastTime else { return next.setLabel }
-        return "\(next.setLabel) · last \(last)"
+        let last = showsLastTime ? next.lastTime.map { "last \($0)" } : nil
+        return [next.setLabel, next.machine, last].compactMap(\.self).joined(separator: " · ")
     }
 }
 
