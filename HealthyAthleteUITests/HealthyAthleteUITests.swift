@@ -120,11 +120,14 @@ final class HealthyAthleteUITests: XCTestCase {
         app.buttons["coachSync"].tap()
         let code = app.textFields["syncCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5), "can pair again without disconnecting")
-        XCTAssertTrue(app.buttons["Disconnect"].exists)
         XCTAssertFalse(app.buttons["syncConnect"].isEnabled)
         snap("11-coach-sync-pair-again")
         code.tap()
         code.typeText("ABCD-EFGH")
         XCTAssertTrue(app.buttons["syncConnect"].isEnabled)
+        // Below the fold, and the list only creates rows as they scroll into view.
+        let disconnect = app.buttons["Disconnect"]
+        for _ in 0..<3 where !disconnect.exists { app.swipeUp() }
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5), "disconnecting is still possible")
     }
 }
