@@ -45,6 +45,7 @@ HealthyAthlete/
   Model/WorkoutActions.swift  All workout writes (start/log/finish/edits)
   Model/DemoData.swift      Sample data for `-demo` launches (UI tests, screenshots)
   Views/                    SwiftUI screens
+HealthyAthleteTests/        tests that need UIKit, such as the wheels (run in CI on the Simulator)
 HealthyAthleteUITests/      UI tests + screenshot tour (run in CI on the Simulator)
 .github/workflows/ios.yml   CI: unit tests → UI tests + screenshots → TestFlight upload
 ci/ExportOptions.plist      App Store Connect export settings

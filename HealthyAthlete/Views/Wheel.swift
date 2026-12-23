@@ -175,6 +175,9 @@ final class WheelView: UIView, UIScrollViewDelegate {
         min(count - 1, max(0, Int(position(at: y).rounded())))
     }
 
+    /// The row drawn in the middle. Same as `index` once the wheel has stopped.
+    var shownIndex: Int { nearestIndex(at: scroll.contentOffset.y) }
+
     private func drawRows() {
         guard count > 0, bounds.height > 0 else { return }
         let middle = position(at: scroll.contentOffset.y)
