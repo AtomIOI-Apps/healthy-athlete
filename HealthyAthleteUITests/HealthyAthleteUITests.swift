@@ -315,18 +315,18 @@ final class HealthyAthleteUITests: XCTestCase {
     /// One more rep, log it, and check that the app has the set.
     private func logOneMoreRep(in app: XCUIApplication, snapping name: String) {
         let more = springboard.buttons["More reps"].firstMatch
-        // CI's simulators can take most of a minute to draw it the first time.
+        // The waits are long because CI's Macs sometimes stall for a minute.
         XCTAssertTrue(more.waitForExistence(timeout: 60), "no Live Activity: \(springboard.debugDescription)")
         snap("\(name)-1")
         more.tap()
         XCTAssertTrue(springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH '9' AND label CONTAINS 'REPS'")).firstMatch
-            .waitForExistence(timeout: 20), "shows the new reps")
+            .waitForExistence(timeout: 90), "shows the new reps")
         snap("\(name)-2-more-reps")
         springboard.buttons["Log set"].firstMatch.tap()
         XCTAssertTrue(springboard.staticTexts
             .matching(NSPredicate(format: "label BEGINSWITH 'Set 3 of 3'")).firstMatch
-            .waitForExistence(timeout: 20), "moves on to the next set")
+            .waitForExistence(timeout: 90), "moves on to the next set")
         snap("\(name)-3-logged")
 
         app.activate()
