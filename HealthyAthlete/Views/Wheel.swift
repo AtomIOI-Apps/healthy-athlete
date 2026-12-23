@@ -159,7 +159,9 @@ final class WheelView: UIView, UIScrollViewDelegate {
         let inset = (bounds.height - rowHeight) / 2
         scroll.contentInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
         scroll.contentSize = CGSize(width: bounds.width, height: CGFloat(count) * rowHeight)
-        scroll.contentOffset = offset(for: index)
+        // Not `contentOffset =`: that leaves a roll running, which then adds its distance a second
+        // time and stops on a value the wheel won't log.
+        scroll.setContentOffset(offset(for: index), animated: false)
         isUserDriven = wasUserDriven
         drawRows()
     }
@@ -174,6 +176,9 @@ final class WheelView: UIView, UIScrollViewDelegate {
     private func nearestIndex(at y: CGFloat) -> Int {
         min(count - 1, max(0, Int(position(at: y).rounded())))
     }
+
+    /// The row drawn in the middle. Same as `index` once the wheel has stopped.
+    var shownIndex: Int { nearestIndex(at: scroll.contentOffset.y) }
 
     private func drawRows() {
         guard count > 0, bounds.height > 0 else { return }
@@ -250,6 +255,12 @@ final class WheelView: UIView, UIScrollViewDelegate {
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { settle() }
+
+    /// Whatever happened during the roll, stop on the value that gets logged.
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        guard !isUserDriven, abs(scroll.contentOffset.y - offset(for: index).y) > 0.5 else { return }
+        scroll.setContentOffset(offset(for: index), animated: false)
+    }
 
     private func settle() {
         guard isUserDriven else { return }
