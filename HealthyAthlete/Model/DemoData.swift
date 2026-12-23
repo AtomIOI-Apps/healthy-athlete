@@ -5,6 +5,13 @@ import AthleteKit
 /// Sample data for `-demo` launches (UI tests / CI screenshots). Never touches the real store.
 @MainActor
 enum DemoData {
+    /// `-demoWeekday 4` makes a `-demo` launch act as if it's Wednesday (1 = Sunday).
+    static let weekday: Int? = {
+        guard ProcessInfo.processInfo.arguments.contains("-demo") else { return nil }
+        let day = UserDefaults.standard.integer(forKey: "demoWeekday")
+        return (1...7).contains(day) ? day : nil
+    }()
+
     static func seed(_ context: ModelContext) {
         let bench = Exercise(name: "Bench Press", defaultRestSeconds: 180)
         bench.pinnedCue = "Shoulder blades pinned, feet planted"
