@@ -319,10 +319,14 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 60), "no Live Activity: \(springboard.debugDescription)")
         snap("\(name)-1")
         more.tap()
-        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH '9' AND label CONTAINS 'REPS'")).firstMatch
+            .waitForExistence(timeout: 20), "shows the new reps")
         snap("\(name)-2-more-reps")
         springboard.buttons["Log set"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(springboard.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH 'Set 3 of 3'")).firstMatch
+            .waitForExistence(timeout: 20), "moves on to the next set")
         snap("\(name)-3-logged")
 
         app.activate()
@@ -348,6 +352,13 @@ final class HealthyAthleteUITests: XCTestCase {
         XCUIDevice.shared.perform(lockButton)
         Thread.sleep(forTimeInterval: 2)
         XCUIDevice.shared.perform(lockButton)  // wakes the screen
+        // iOS asks once, under the first activity on the Lock Screen.
+        let allow = springboard.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) {
+            snap("21-lock-screen-0-ask")
+            allow.tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
         logOneMoreRep(in: app, snapping: "21-lock-screen")
     }
 
