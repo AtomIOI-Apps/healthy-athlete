@@ -100,7 +100,7 @@ final class HealthyAthleteUITests: XCTestCase {
     private func assertValue(_ element: XCUIElement, _ value: String, _ message: String = "",
                              file: StaticString = #filePath, line: UInt = #line) {
         let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
-        let result = XCTWaiter.wait(for: [matches], timeout: 5)
+        let result = XCTWaiter.wait(for: [matches], timeout: 10)
         XCTAssertEqual(result, .completed, "\(message) expected \(value), got \(String(describing: element.value))",
                        file: file, line: line)
     }

@@ -74,7 +74,8 @@ struct RestIsland: View {
                     (isResting ? Theme.accent : Theme.done)
                         .opacity(0.2)
                         .frame(width: geometry.size.width * (isResting ? 1 - rest.progress : 1))
-                        .animation(.linear(duration: 1), value: rest.progress)
+                        // Short, so the screen rests between ticks instead of redrawing nonstop.
+                        .animation(.easeOut(duration: 0.3), value: rest.progress)
                 }
             }
             .clipShape(Capsule())
