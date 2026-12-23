@@ -22,6 +22,7 @@ struct HealthyAthleteApp: App {
         }
         if demo {
             DemoData.seed(container.mainContext)
+            if ProcessInfo.processInfo.arguments.contains("-demo-sync") { CoachSync.shared.showDemo() }
         } else {
             CoachSync.shared.start(container: container)  // stays idle until paired
         }
