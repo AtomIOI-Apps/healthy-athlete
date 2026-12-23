@@ -79,8 +79,8 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("08-coach-sync")
     }
 
-    private func openWorkout() -> XCUIApplication {
-        let app = launch()
+    private func openWorkout(_ extra: [String] = []) -> XCUIApplication {
+        let app = launch(extra)
         let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         resume.tap()
@@ -230,6 +230,46 @@ final class HealthyAthleteUITests: XCTestCase {
         assertValue(wheel("weightWheel", in: app), "325", "no history, so the coach's target")
         assertValue(wheel("repsWheel", in: app), "7")
         snap("03-first-set")
+    }
+
+    private func finishWorkout(in app: XCUIApplication) {
+        app.buttons["finishWorkout"].tap()
+        XCTAssertTrue(app.buttons["confirmFinish"].waitForExistence(timeout: 5))
+        app.buttons["confirmFinish"].tap()
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5))
+    }
+
+    func testOpensWithTodaysWorkout() {
+        let app = openWorkout(["-demoWeekday", "4"])
+        app.buttons["closeWorkout"].tap()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["startToday"].exists, "the workout in progress comes first")
+        app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch.tap()
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForExistence(timeout: 5))
+        finishWorkout(in: app)
+
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Wed · Leg Pull")
+        Thread.sleep(forTimeInterval: 1)
+        snap("23-today")
+        app.buttons["startToday"].tap()
+        XCTAssertTrue(app.staticTexts["plan-Trap Bar Deadlift"].waitForExistence(timeout: 5))
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-1"].waitForExistence(timeout: 5))
+        finishWorkout(in: app)
+
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Wed · Leg Pull is done")
+        XCTAssertEqual(app.staticTexts["todayNext"].label, "Next on Monday: Mon · Full Upper")
+        Thread.sleep(forTimeInterval: 1)
+        snap("24-today-done")
+    }
+
+    func testDayWithNothingPlanned() {
+        let app = openWorkout(["-demoWeekday", "5"])
+        finishWorkout(in: app)
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Nothing planned today")
+        XCTAssertFalse(app.buttons["startToday"].exists)
+        Thread.sleep(forTimeInterval: 1)
+        snap("25-nothing-planned")
     }
 
     func testEditingASetAndLeavingANote() {

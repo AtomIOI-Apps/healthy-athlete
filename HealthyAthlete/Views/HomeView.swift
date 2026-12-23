@@ -11,7 +11,9 @@ struct HomeView: View {
     @State private var editingTemplate: WorkoutTemplate?
     @State private var confirmReplace: WorkoutTemplate??
     @State private var showSync = false
+    @State private var now = Date()
     @Environment(CoachSync.self) private var sync
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,14 @@ struct HomeView: View {
                             .accessibilityIdentifier("resumeWorkout")
                     } header: {
                         Text("In progress")
+                    }
+                }
+
+                if activeSession == nil, let pick = todayPick {
+                    Section {
+                        TodayCard(pick: pick, weekday: weekday, templates: templates) { start($0) }
+                    } header: {
+                        Text("Today")
                     }
                 }
 
@@ -101,6 +111,13 @@ struct HomeView: View {
                         .accessibilityIdentifier("coachSync")
                 }
             }
+            // The app can stay open overnight, so look at the date again whenever it comes back.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { now = Date() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                now = Date()
+            }
             .sheet(isPresented: $showSync) {
                 NavigationStack { CoachSyncView() }
             }
@@ -135,6 +152,22 @@ struct HomeView: View {
         WorkoutActions.start(template: template, in: context)
         Haptics.logged()
         showWorkout = true
+    }
+
+    private var weekday: Int { DemoData.weekday ?? Calendar.current.component(.weekday, from: now) }
+
+    private var todayPick: TodayPick? {
+        // A day more than the habit window, so its first day is complete.
+        let since = now.addingTimeInterval(-Double(TodayPick.habitDays + 1) * 86_400)
+        let candidates = (coachTemplates + userTemplates).filter { !($0.items ?? []).isEmpty }.map { template in
+            // A workout finished without a single set was a false start.
+            let workouts = (template.sessions ?? []).filter {
+                $0.startedAt >= since && !$0.isActive && !$0.allSets.isEmpty
+            }
+            return TodayPick.Candidate(id: template.id, name: template.name, coachKey: template.coachKey,
+                                       workouts: workouts.map(\.startedAt))
+        }
+        return TodayPick.suggest(candidates, weekday: weekday, now: now, calendar: .current)
     }
 
     private var coachTemplates: [WorkoutTemplate] { templates.filter { !$0.coachKey.isEmpty } }

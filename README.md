@@ -7,6 +7,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 ## v1 features
 | Feature | Where |
 |---|---|
+| Today's workout, ready to start: from days in workout names ("Wed · Leg Pull"), else what you usually do on that weekday | `TodayCard`, `TodayPick` |
 | Templates (exercises, sets × rep range, rest), reorder, edit | Workout tab → Templates |
 | Workout in progress above the tab bar on every tab (iOS 26.2+), or as a card on the Workout tab before that | `WorkoutAccessory`, `LiveWorkoutCard` |
 | Look: color wash per tab, Liquid Glass only on floating controls with a blur fallback before iOS 26 | `Theme` |
