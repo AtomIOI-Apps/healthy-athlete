@@ -164,6 +164,65 @@ struct EditSetView: View {
     }
 }
 
+/// Set the weight and reps of a planned set before you get to it.
+struct UpcomingSetSheet: View {
+    let set: UpcomingSet
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(LiveWorkout.self) private var live
+    /// The same rules as the logger: a new weight suggests reps until you pick them.
+    @State private var draft: SetDraft
+
+    init(set: UpcomingSet) {
+        self.set = set
+        _draft = State(initialValue: SetDraft(itemID: set.item.id, loggedSets: set.index, suggestion: set.numbers.suggestion))
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Set \(set.index + 1) of \(set.item.targetSets)").font(.title3.bold())
+                    Text(set.lastTime.map { "\(set.item.displayName) · last \(Format.set($0))" } ?? set.item.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                if set.isPicked {
+                    Button("Reset") { save(nil) }
+                        .font(.system(.body, weight: .semibold))
+                        .accessibilityHint("Goes back to the suggested numbers")
+                        .accessibilityIdentifier("resetUpcoming")
+                }
+            }
+            SetInputs(weight: Binding(get: { draft.weight }, set: { draft.setWeight($0) }),
+                      reps: Binding(get: { draft.reps }, set: { draft.setReps($0) }),
+                      rir: Binding(get: { draft.rir }, set: { draft.setRIR($0) }),
+                      increment: set.item.exercise?.weightIncrement ?? 5, maxHeight: 180)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            Button("Save") { save(draft.numbers) }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("saveUpcoming")
+        }
+        .padding(20)
+        .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("upcomingSheet")
+        .presentationDetents([.height(360)])
+        .presentationBackground(Theme.sheet)
+        .presentationDragIndicator(.visible)
+        .presentationContentInteraction(.scrolls)
+    }
+
+    private func save(_ numbers: SetNumbers?) {
+        Haptics.tap()
+        withAnimation(Theme.spring) { live.pick(numbers, forSetAt: set.index, of: set.item, in: context) }
+        dismiss()
+    }
+}
+
 /// Jot down one thing to remember the next time you do this exercise.
 struct NextTimeNoteSheet: View {
     let exercise: Exercise

@@ -57,14 +57,32 @@ final class LiveWorkout {
 
     /// Fills in the numbers for the exercise's next set, unless they already are for that set.
     func prefill(for item: SessionItem) {
+        if draft.itemID != item.id { keepDraft(leavingFor: item) }
         var next = draft
-        next.follow(itemID: item.id, loggedSets: item.sets?.count ?? 0) { WorkoutActions.suggestion(for: item) }
+        next.follow(itemID: item.id, loggedSets: item.sets?.count ?? 0) { WorkoutActions.startingNumbers(for: item) }
         if next != draft { draft = next }
     }
 
-    /// Drops what you picked and goes back to the suggested numbers.
+    /// Opening another exercise keeps what you set on the wheels for this one.
+    private func keepDraft(leavingFor other: SessionItem) {
+        guard !draft.isWarmup, let context = other.modelContext,
+              let item = other.session?.orderedItems.first(where: { $0.id == draft.itemID }),
+              (item.sets?.count ?? 0) == draft.loggedSets,
+              draft.numbers != SetNumbers(WorkoutActions.startingNumbers(for: item)) else { return }
+        WorkoutActions.pick(draft.numbers, forSetAt: item.workingSetCount, of: item, in: context)
+    }
+
+    /// Chooses the numbers for a later set; nil goes back to the suggested ones.
+    func pick(_ numbers: SetNumbers?, forSetAt index: Int, of item: SessionItem, in context: ModelContext) {
+        WorkoutActions.pick(numbers, forSetAt: index, of: item, in: context)
+        // The set can become the next one while you're choosing, by logging from the Lock Screen.
+        if draft.itemID == item.id, !draft.isWarmup, index == item.workingSetCount { resetDraft(for: item) }
+    }
+
+    /// Drops what's on the wheels and goes back to the numbers the set starts with.
     func resetDraft(for item: SessionItem) {
-        draft = SetDraft(itemID: item.id, loggedSets: item.sets?.count ?? 0, suggestion: WorkoutActions.suggestion(for: item))
+        draft = SetDraft(itemID: item.id, loggedSets: item.sets?.count ?? 0,
+                         suggestion: WorkoutActions.startingNumbers(for: item))
     }
 
     /// Logs the draft on `item`, then moves on: the same exercise until it's done, then the next one.

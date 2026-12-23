@@ -125,6 +125,8 @@ final class SessionItem {
     var targetReps: Int?
     var targetRIR: Int?
     var targetNote: String = ""
+    /// See `pickedSets`.
+    var pickedSetsData: Data?
     var exercise: Exercise?
     var session: WorkoutSession?
 
@@ -190,6 +192,12 @@ extension TemplateItem {
 extension SessionItem {
     var repRangeText: String { repMin == repMax ? "\(repMin)" : "\(repMin)–\(repMax)" }
     var targetText: String { "\(targetSets) × \(repRangeText)" }
+
+    /// Numbers you chose for sets before getting to them, by position among the working sets (0 = the first).
+    var pickedSets: [Int: SetNumbers] {
+        get { pickedSetsData.flatMap { try? JSONDecoder().decode([Int: SetNumbers].self, from: $0) } ?? [:] }
+        set { pickedSetsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
 
     /// "Set 2 of 3" for the set you're about to do.
     func nextSetLabel(isWarmup: Bool) -> String {

@@ -104,9 +104,28 @@ enum WorkoutActions {
 
     /// The numbers to start from for the exercise's next working set.
     static func suggestion(for item: SessionItem) -> SetSuggestion {
+        suggester(for: item)(item.orderedSets.map(\.value))
+    }
+
+    /// Suggests the set after the given ones. Looks up the history once, so it's cheap to call again.
+    static func suggester(for item: SessionItem) -> ([SetValue]) -> SetSuggestion {
+        let repMin = item.repMin, target = item.target
         let lastTime = lastPerformance(of: item.exercise, excluding: item.session)?.orderedSets.map(\.value) ?? []
-        return Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
-                                  target: item.target)
+        return { today in
+            Prefill.suggestion(today: today, lastTime: lastTime, targetRepMin: repMin, target: target)
+        }
+    }
+
+    /// What the wheels start at for the exercise's next working set: the numbers you picked
+    /// ahead of time, else the suggested ones.
+    static func startingNumbers(for item: SessionItem) -> SetSuggestion {
+        item.pickedSets[item.workingSetCount]?.suggestion ?? suggestion(for: item)
+    }
+
+    /// Keeps numbers for a set you haven't got to yet; nil goes back to the suggested ones.
+    static func pick(_ numbers: SetNumbers?, forSetAt index: Int, of item: SessionItem, in context: ModelContext) {
+        item.pickedSets[index] = numbers
+        try? context.save()
     }
 
     /// Last finished session's sets for this exercise, excluding the current session.
@@ -184,7 +203,9 @@ enum WorkoutActions {
                 if item.exercise?.id != p.exerciseID, let ex = exercise(p.exerciseID, context) {
                     item.exercise = ex
                     item.exerciseName = ex.name
-                    item.clearTarget()  // the coach's target was for the old exercise
+                    // The coach's target and the numbers you picked were for the old exercise.
+                    item.clearTarget()
+                    item.pickedSets = [:]
                 }
             } else {
                 let item = SessionItem(position: index, exercise: exercise(p.exerciseID, context),
