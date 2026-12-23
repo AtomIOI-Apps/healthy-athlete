@@ -23,8 +23,8 @@ on:
         description: Run UI tests and export screenshots
         type: boolean
         default: false
-      ui_runner:
-        description: Mac for the UI tests (try the other one when GitHub has none free)
+      runner:
+        description: Which Mac to use (try the other one when GitHub has none free)
         type: choice
         options: [macos-15, macos-26]
         default: macos-15
@@ -41,7 +41,7 @@ jobs:
   ship:
     name: Build → TestFlight
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight)
-    runs-on: macos-15   # macos-26 queue starved (capacity) on 2026-12-16; revisit
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 40
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -149,7 +149,7 @@ jobs:
       github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' && inputs.ui_tests) ||
       (github.event_name == 'push' && contains(github.event.head_commit.message, '[ui]'))
-    runs-on: ${{ inputs.ui_runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
