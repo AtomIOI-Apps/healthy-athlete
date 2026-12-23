@@ -31,7 +31,7 @@ struct SetInputs: View {
                       label: RIR.label)
             }
         }
-        .frame(height: 144)
+        .frame(height: 132)
         .onAppear { keepOffGrid(weight) }
         .onChange(of: weight) { _, new in keepOffGrid(new) }
         .sheet(item: $typing) { field in

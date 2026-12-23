@@ -77,28 +77,25 @@ struct SetComposer: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.displayName)
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .lineLimit(1)
-                    .accessibilityIdentifier("composerExercise")
-                Text(setLabel)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-                    .accessibilityIdentifier("composerSet")
-            }
+            Text(item.displayName)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .accessibilityIdentifier("composerExercise")
+            Text(setLabel)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .layoutPriority(1)
+                .accessibilityIdentifier("composerSet")
             Spacer(minLength: 8)
             if !isWarmup, let beat = suggestion.lastTimeSameSet {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("Last time").font(.caption).foregroundStyle(.secondary)
-                    Text(Format.set(beat))
-                        .font(.number(.headline))
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityIdentifier("beatTarget")
-                }
+                Text("Last \(Format.set(beat))")
+                    .font(.number(.subheadline))
+                    .foregroundStyle(Theme.accent)
+                    .layoutPriority(1)
+                    .accessibilityIdentifier("beatTarget")
             }
         }
+        .lineLimit(1)
         .padding(.horizontal, 4)
     }
 

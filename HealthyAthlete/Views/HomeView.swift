@@ -180,7 +180,7 @@ private struct TemplateRow: View {
     private var details: String {
         let sets = template.orderedItems.reduce(0) { $0 + $1.targetSets }
         let count = "\(sets) \(sets == 1 ? "set" : "sets")"
-        guard let last = (template.sessions ?? []).filter({ $0.endedAt != nil }).map(\.startedAt).max() else { return count }
+        guard let last = (template.sessions ?? []).compactMap(\.endedAt).max() else { return count }
         return "\(count) · done \(last.formatted(.relative(presentation: .named)))"
     }
 

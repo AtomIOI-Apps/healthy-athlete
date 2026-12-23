@@ -22,6 +22,8 @@ struct ActiveWorkoutView: View {
     @State private var editingSet: LoggedSet?
     @State private var showAddExercise = false
     @State private var showFinish = false
+    /// Every exercise folded to one line, until you tap one.
+    @State private var showsOverview = false
     @State private var noteExercise: Exercise?
     @State private var preset: SetPreset?
 
@@ -33,6 +35,12 @@ struct ActiveWorkoutView: View {
         items.first { $0.id == focusedItemID } ?? WorkoutActions.upNext(in: session)
     }
 
+    /// Keeps the exercise above in view, so you see it fold and get its check.
+    private var scrollTarget: UUID? {
+        guard let index = items.firstIndex(where: { $0.id == activeItem?.id }) else { return nil }
+        return items[max(0, index - 1)].id
+    }
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -42,8 +50,10 @@ struct ActiveWorkoutView: View {
                             ExerciseCard(
                                 item: item,
                                 session: session,
-                                isOpen: item.id == activeItem?.id,
+                                isCurrent: item.id == activeItem?.id,
+                                isOpen: item.id == activeItem?.id && !showsOverview,
                                 onOpen: { open(item) },
+                                onFold: fold,
                                 onEditSet: { editingSet = $0 },
                                 onNote: { noteExercise = $0 },
                                 onUseTarget: { preset = $0 },
@@ -56,9 +66,9 @@ struct ActiveWorkoutView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                 }
-                .onAppear { proxy.scrollTo(activeItem?.id, anchor: .top) }
+                .onAppear { proxy.scrollTo(scrollTarget, anchor: .top) }
                 .onChange(of: activeItem?.id) { _, id in
-                    if let id { withAnimation(Theme.spring) { proxy.scrollTo(id, anchor: .top) } }
+                    if id != nil { withAnimation(Theme.spring) { proxy.scrollTo(scrollTarget, anchor: .top) } }
                     WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
                 }
             }
@@ -203,7 +213,16 @@ struct ActiveWorkoutView: View {
 
     private func open(_ item: SessionItem) {
         Haptics.tap()
-        withAnimation(Theme.spring) { focusedItemID = item.id }
+        withAnimation(Theme.spring) {
+            focusedItemID = item.id
+            showsOverview = false
+        }
+    }
+
+    /// Folds the open exercise too; the logger stays on it.
+    private func fold() {
+        Haptics.tap()
+        withAnimation(Theme.spring) { showsOverview = true }
     }
 
     private func log(on item: SessionItem, weight: Double, reps: Int, rir: Int, isWarmup: Bool) {

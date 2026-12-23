@@ -7,8 +7,11 @@ import AthleteKit
 struct ExerciseCard<MenuContent: View>: View {
     let item: SessionItem
     let session: WorkoutSession
+    /// The exercise the logger is on.
+    let isCurrent: Bool
     let isOpen: Bool
     let onOpen: () -> Void
+    let onFold: () -> Void
     let onEditSet: (LoggedSet) -> Void
     let onNote: (Exercise) -> Void
     let onUseTarget: (SetPreset) -> Void
@@ -21,7 +24,7 @@ struct ExerciseCard<MenuContent: View>: View {
             if isOpen { openContent } else { foldedContent }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(highlighted: isOpen)
+        .card(highlighted: isCurrent)
     }
 
     // MARK: Folded
@@ -83,6 +86,9 @@ struct ExerciseCard<MenuContent: View>: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("plan-\(item.displayName)")
             }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onFold)
+            .accessibilityAction(named: "Fold", onFold)
             Spacer(minLength: 0)
             if let exercise = item.exercise {
                 Button { onNote(exercise) } label: { headerIcon("square.and.pencil") }
@@ -282,7 +288,7 @@ struct SetRow: View {
             }
         }
         .lineLimit(1)
-        .frame(minHeight: 42)
+        .frame(minHeight: 38)
         .contentShape(Rectangle())
     }
 }
@@ -305,6 +311,6 @@ private struct PlannedSetRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(minHeight: 42)
+        .frame(minHeight: 38)
     }
 }

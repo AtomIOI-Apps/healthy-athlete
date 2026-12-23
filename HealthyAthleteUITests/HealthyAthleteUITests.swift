@@ -110,7 +110,7 @@ final class HealthyAthleteUITests: XCTestCase {
         let reps = wheel("repsWheel", in: app)
 
         // Demo state: bench has 1 working set (185×10) logged; last time set 2 was 185×8 @1.
-        XCTAssertEqual(app.staticTexts["beatTarget"].label, "185×8 @1")
+        XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 185×8 @1")
         XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 2 of 3")
         assertValue(reps, "8", "prefilled with last time's reps at the same weight")
 
@@ -149,10 +149,15 @@ final class HealthyAthleteUITests: XCTestCase {
         stepUp(weight)
         assertValue(weight, "190")
         assertValue(reps, "7", "heavier means fewer reps")
+    }
 
+    func testWheelSpins() {
+        let app = openWorkout()
+        let weight = wheel("weightWheel", in: app)
+        assertValue(weight, "185")
         weight.swipeUp()
         snap("12-wheel-after-swipe")
-        XCTAssertNotEqual(weight.value as? String, "190", "the wheel spins")
+        XCTAssertNotEqual(weight.value as? String, "185", "the wheel spins")
     }
 
     func testTypingReplacesTheNumber() {
@@ -185,6 +190,31 @@ final class HealthyAthleteUITests: XCTestCase {
 
     private func seconds(_ clock: String) -> Int {
         clock.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    func testTappingTheTitleShowsTheWholeWorkout() {
+        let app = openWorkout()
+        app.staticTexts["plan-Bench Press"].tap()
+        XCTAssertTrue(app.buttons["open-Bench Press"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-Lateral Raise"].exists)
+        XCTAssertTrue(app.buttons["logSet"].exists, "the logger stays")
+        snap("18-overview")
+    }
+
+    func testEditingASetAndLeavingANote() {
+        let app = openWorkout()
+        app.buttons["set-1"].tap()
+        XCTAssertTrue(app.buttons["Delete set"].waitForExistence(timeout: 5))
+        snap("19-edit-set")
+        app.buttons["Cancel"].tap()
+
+        app.buttons["note-Bench Press"].tap()
+        let field = app.descendants(matching: .any).matching(identifier: "quickNoteField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(", seat on 4")
+        snap("20-note")
+        app.buttons["quickNoteSave"].tap()
+        XCTAssertTrue(app.staticTexts["Next time: Try 190 for the first set, seat on 4"].waitForExistence(timeout: 5))
     }
 
     func testFinishShowsASummary() {
