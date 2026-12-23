@@ -315,13 +315,14 @@ final class HealthyAthleteUITests: XCTestCase {
     /// One more rep, log it, and check that the app has the set.
     private func logOneMoreRep(in app: XCUIApplication, snapping name: String) {
         let more = springboard.buttons["More reps"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "no Live Activity: \(springboard.debugDescription)")
+        // CI's simulators can take most of a minute to draw it the first time.
+        XCTAssertTrue(more.waitForExistence(timeout: 60), "no Live Activity: \(springboard.debugDescription)")
         snap("\(name)-1")
         more.tap()
-        Thread.sleep(forTimeInterval: 2)
+        Thread.sleep(forTimeInterval: 5)
         snap("\(name)-2-more-reps")
         springboard.buttons["Log set"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 2)
+        Thread.sleep(forTimeInterval: 5)
         snap("\(name)-3-logged")
 
         app.activate()
@@ -353,7 +354,7 @@ final class HealthyAthleteUITests: XCTestCase {
     func testLoggingFromTheDynamicIsland() {
         let app = launchWithLiveActivity()
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 2)
+        Thread.sleep(forTimeInterval: 15)
         snap("22-island-0-compact")
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
         logOneMoreRep(in: app, snapping: "22-island")

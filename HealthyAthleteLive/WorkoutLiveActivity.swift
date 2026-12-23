@@ -23,17 +23,17 @@ struct WorkoutLiveActivity: Widget {
                     SetTitle(context: context, showsLastTime: false).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    RestClock(context: context, style: .title2).padding(.trailing, 4)
+                    RestClock(context: context, size: .island).padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    SetControls(context: context).padding(.top, 4)
+                    SetControls(context: context)
                 }
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundStyle(Theme.accent)
             } compactTrailing: {
-                RestClock(context: context, style: .subheadline)
+                RestClock(context: context, size: .compact)
             } minimal: {
-                RestClock(context: context, style: .caption2)
+                RestClock(context: context, size: .minimal)
             }
             .keylineTint(Theme.accent)
             .widgetURL(WorkoutActivityAttributes.openURL)
@@ -42,6 +42,13 @@ struct WorkoutLiveActivity: Widget {
 }
 
 typealias WorkoutContext = ActivityViewContext<WorkoutActivityAttributes>
+
+private extension View {
+    /// Rounded digits by size: in the Dynamic Island, `Font.number`'s text styles lose their weight.
+    func digits(_ size: CGFloat) -> some View {
+        font(.system(size: size, weight: .heavy, design: .rounded)).monospacedDigit()
+    }
+}
 
 /// iOS cuts off anything taller than 160 points, so the heights here are fixed.
 private struct LockScreenWorkout: View {
@@ -52,7 +59,7 @@ private struct LockScreenWorkout: View {
             HStack(spacing: 12) {
                 SetTitle(context: context, showsLastTime: true)
                 Spacer(minLength: 0)
-                RestClock(context: context, style: .title)
+                RestClock(context: context, size: .lockScreen)
             }
             .frame(height: 38)
             SetControls(context: context)
@@ -91,7 +98,14 @@ private struct SetTitle: View {
 /// Rest left, then "Ready"; the workout's length before the first set.
 private struct RestClock: View {
     let context: WorkoutContext
-    let style: Font.TextStyle
+    let size: Size
+
+    /// Digit size; the timer's width follows from it.
+    enum Size: CGFloat {
+        case lockScreen = 30, island = 24, compact = 15, minimal = 11
+
+        var width: CGFloat { rawValue * 3.1 }
+    }
 
     var body: some View {
         if let rest = context.state.rest {
@@ -100,15 +114,15 @@ private struct RestClock: View {
                 clock(Text(timerInterval: rest.start...rest.end, countsDown: true))
                     .foregroundStyle(Theme.accent)
                     .accessibilityLabel("Rest left")
-            } else if style == .caption2 {
+            } else if size == .minimal {
                 Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("Ready")
             } else {
                 Text("Ready")
-                    .font(.system(style == .subheadline ? .caption : .headline, design: .rounded, weight: .bold))
+                    .font(.system(size: size == .compact ? 12 : 17, weight: .bold, design: .rounded))
                     .foregroundStyle(.black)
-                    .padding(.horizontal, style == .subheadline ? 7 : 12)
-                    .padding(.vertical, style == .subheadline ? 2 : 5)
+                    .padding(.horizontal, size == .compact ? 7 : 12)
+                    .padding(.vertical, size == .compact ? 2 : 5)
                     .background(Theme.accent, in: Capsule())
             }
         } else {
@@ -121,20 +135,11 @@ private struct RestClock: View {
     /// Timer text takes all the width it's offered, so it needs a limit.
     private func clock(_ text: Text) -> some View {
         text
-            .font(.number(style, weight: .heavy))
+            .digits(size.rawValue)
             .multilineTextAlignment(.trailing)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(width: width, alignment: .trailing)
-    }
-
-    private var width: CGFloat {
-        switch style {
-        case .title: 96
-        case .title2: 76
-        case .subheadline: 44
-        default: 30
-        }
+            .frame(width: size.width, alignment: .trailing)
     }
 }
 
@@ -150,7 +155,7 @@ private struct SetControls: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 44)
         } else {
-            VStack(spacing: 7) {
+            VStack(spacing: 6) {
                 HStack(spacing: 8) {
                     stepper(value: Format.load(draft.weight), unit: draft.weight > 0 ? "LB" : "WEIGHT",
                             name: "weight", down: .weightDown, up: .weightUp)
@@ -179,7 +184,7 @@ private struct SetControls: View {
             stepButton("minus", "Less \(name)", down)
             VStack(spacing: -2) {
                 Text(value)
-                    .font(.number(.title3, weight: .heavy))
+                    .digits(20)
                     .contentTransition(.numericText())
                 Text(unit).font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
             }
@@ -189,7 +194,7 @@ private struct SetControls: View {
             .accessibilityElement(children: .combine)
             stepButton("plus", "More \(name)", up)
         }
-        .frame(height: 42)
+        .frame(height: 40)
         .background(.white.opacity(0.1), in: Capsule())
     }
 
@@ -197,7 +202,7 @@ private struct SetControls: View {
         Button(intent: WorkoutCommandIntent(command, draft: draft)) {
             Image(systemName: symbol)
                 .font(.headline.weight(.bold))
-                .frame(width: 48, height: 42)
+                .frame(width: 48, height: 40)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -207,10 +212,10 @@ private struct SetControls: View {
     private var rirButton: some View {
         Button(intent: WorkoutCommandIntent(.rir, draft: draft)) {
             VStack(spacing: -2) {
-                Text(RIR.label(draft.rir)).font(.number(.subheadline, weight: .heavy))
+                Text(RIR.label(draft.rir)).digits(15)
                 Text("RIR").font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
             }
-            .frame(width: 48, height: 38)
+            .frame(width: 48, height: 36)
             .background(.white.opacity(0.1), in: Capsule())
         }
         .buttonStyle(.plain)
@@ -225,7 +230,7 @@ private struct SetControls: View {
                 .foregroundStyle(.black)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
                 .background(Theme.accent, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -234,8 +239,8 @@ private struct SetControls: View {
     private func restButton(_ title: String, _ label: String, _ command: WorkoutCommand) -> some View {
         Button(intent: WorkoutCommandIntent(command, draft: draft)) {
             Text(title)
-                .font(.number(.subheadline))
-                .frame(width: 48, height: 38)
+                .digits(15)
+                .frame(width: 48, height: 36)
                 .background(.white.opacity(0.1), in: Capsule())
         }
         .buttonStyle(.plain)

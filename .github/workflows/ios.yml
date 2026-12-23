@@ -28,6 +28,10 @@ on:
         type: choice
         options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
+      only_testing:
+        description: Run just these UI tests, separated by spaces (e.g. testWheelSpins)
+        type: string
+        default: ""
 
 concurrency:
   # Manual runs on different Macs may wait side by side.
@@ -195,13 +199,18 @@ jobs:
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
       - name: Build and UI test
+        env:
+          ONLY_TESTING: ${{ inputs.only_testing }}
         run: |
           set -o pipefail
+          ONLY=()
+          for t in $ONLY_TESTING; do ONLY+=("-only-testing:HealthyAthleteUITests/HealthyAthleteUITests/$t"); done
           xcodebuild test \
             -project HealthyAthlete.xcodeproj \
             -scheme HealthyAthlete \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -resultBundlePath build/Tests.xcresult \
+            ${ONLY[@]+"${ONLY[@]}"} \
             | xcbeautify
 
       - name: Export screenshots
