@@ -158,6 +158,9 @@ jobs:
           command -v xcodegen || brew install xcodegen
           command -v xcbeautify || brew install xcbeautify
 
+      - name: AthleteKit unit tests
+        run: swift test --package-path AthleteKit
+
       - name: Generate Xcode project
         run: xcodegen generate
 

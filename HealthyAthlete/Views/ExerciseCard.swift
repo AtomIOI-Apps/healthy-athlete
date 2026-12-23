@@ -1,0 +1,310 @@
+import SwiftUI
+import SwiftData
+import AthleteKit
+
+/// One exercise in the live workout. Folded to a line unless it's the one you're on,
+/// so the whole workout stays readable at a glance.
+struct ExerciseCard<MenuContent: View>: View {
+    let item: SessionItem
+    let session: WorkoutSession
+    let isOpen: Bool
+    let onOpen: () -> Void
+    let onEditSet: (LoggedSet) -> Void
+    let onNote: (Exercise) -> Void
+    let onUseTarget: (SetPreset) -> Void
+    @ViewBuilder let menu: () -> MenuContent
+
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if isOpen { openContent } else { foldedContent }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(highlighted: isOpen)
+    }
+
+    // MARK: Folded
+
+    private var foldedContent: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 12) {
+                SetRing(done: item.workingSetCount, target: item.targetSets)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.displayName)
+                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .foregroundStyle(item.isFinished ? .secondary : .primary)
+                        .lineLimit(1)
+                    Text(foldedSummary)
+                        .font(.number(.footnote, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .contextMenu { menu() }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("open-\(item.displayName)")
+    }
+
+    private var foldedSummary: String {
+        let working = item.orderedSets.map(\.value).filter { !$0.isWarmup }
+        return working.isEmpty ? "\(item.targetText) reps" : Format.sets(working)
+    }
+
+    // MARK: Open
+
+    @ViewBuilder
+    private var openContent: some View {
+        let last = WorkoutActions.lastPerformance(of: item.exercise, excluding: session)
+        let lastSets = (last?.orderedSets ?? []).map(\.value).filter { !$0.isWarmup }
+
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            notes
+            if let target = item.coachTargetText { coachTarget(target) }
+            setTable(lastSets: lastSets, lastDate: last?.session?.startedAt)
+        }
+        .padding(16)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.displayName)
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                Text("\(item.workingSetCount)/\(item.targetSets) sets · \(item.repRangeText) reps · rest \(Format.duration(TimeInterval(item.restSeconds)))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("plan-\(item.displayName)")
+            }
+            Spacer(minLength: 0)
+            if let exercise = item.exercise {
+                Button { onNote(exercise) } label: { headerIcon("square.and.pencil") }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Note for next time")
+                    .accessibilityIdentifier("note-\(item.displayName)")
+            }
+            Menu { menu() } label: { headerIcon("ellipsis") }
+                .accessibilityLabel("More for \(item.displayName)")
+                .accessibilityIdentifier("menu-\(item.displayName)")
+        }
+    }
+
+    private func headerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(Theme.raised, in: Circle())
+    }
+
+    @ViewBuilder
+    private var notes: some View {
+        if let exercise = item.exercise {
+            if !exercise.pinnedCue.isEmpty {
+                Label(exercise.pinnedCue, systemImage: "pin.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.cue)
+            }
+            if Notes.showAsReminder(note: exercise.nextTimeNote, writtenAt: exercise.nextTimeNoteWrittenAt,
+                                    sessionStartedAt: session.startedAt) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(exercise.nextTimeNote, systemImage: "lightbulb.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.note)
+                    Spacer(minLength: 8)
+                    Button("Got it") {
+                        Haptics.tap()
+                        withAnimation(Theme.spring) { WorkoutActions.setNextTimeNote("", on: exercise, in: context) }
+                    }
+                    .font(.subheadline.bold())
+                }
+            } else if !exercise.nextTimeNote.isEmpty {
+                Label("Next time: \(exercise.nextTimeNote)", systemImage: "arrow.uturn.right")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Tap to put the coach's numbers on the wheels.
+    private func coachTarget(_ text: String) -> some View {
+        Button {
+            Haptics.tap()
+            onUseTarget(SetPreset(weight: item.targetWeight, reps: item.targetReps, rir: item.targetRIR))
+        } label: {
+            Label {
+                Text(text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true) // coach notes run to ~100 characters; never truncate
+                    .accessibilityIdentifier("coachTarget-\(item.displayName)")
+            } icon: {
+                Image(systemName: "person.fill.checkmark")
+            }
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityHint("Puts these numbers on the wheels")
+    }
+
+    // MARK: Sets
+
+    private func setTable(lastSets: [SetValue], lastDate: Date?) -> some View {
+        let sets = item.orderedSets
+        let working = sets.filter { !$0.isWarmup }
+        let record = Strength.recordIndex(today: sets.map(\.value),
+                                          prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+        return VStack(spacing: 0) {
+            if let lastDate {
+                HStack {
+                    Text("Today")
+                    Spacer()
+                    Text("Last time, \(lastDate.formatted(.relative(presentation: .named)))")
+                        .accessibilityIdentifier("lastTime-\(item.displayName)")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+            }
+            ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
+                let position = working.firstIndex { $0.id == set.id }
+                Button {
+                    Haptics.tap()
+                    onEditSet(set)
+                } label: {
+                    SetRow(set: set, number: position.map { $0 + 1 }, isRecord: index == record,
+                           lastTime: position.flatMap { $0 < lastSets.count ? lastSets[$0] : nil })
+                }
+                .buttonStyle(PressableStyle())
+                .contextMenu {
+                    Button(role: .destructive) {
+                        withAnimation(Theme.spring) { WorkoutActions.delete(set, in: context) }
+                    } label: { Label("Delete set", systemImage: "trash") }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(position.map { "set-\($0 + 1)" } ?? "set-warmup")
+            }
+            if working.count < item.targetSets {
+                ForEach(working.count..<item.targetSets, id: \.self) { index in
+                    PlannedSetRow(number: index + 1, isNext: index == working.count,
+                                  lastTime: index < lastSets.count ? lastSets[index] : nil)
+                }
+            }
+        }
+    }
+}
+
+/// Fills as sets are logged, then turns into a check.
+struct SetRing: View {
+    let done: Int
+    let target: Int
+
+    var body: some View {
+        let isFinished = done >= target
+        ZStack {
+            Circle().stroke(Theme.raised, lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: target > 0 ? min(1, CGFloat(done) / CGFloat(target)) : 0)
+                .stroke(isFinished ? Theme.done : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if isFinished {
+                Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(Theme.done)
+            } else {
+                Text("\(done)/\(target)")
+                    .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 34, height: 34)
+        .accessibilityLabel("\(done) of \(target) sets done")
+    }
+}
+
+private struct SetBadge: View {
+    /// nil = warm-up
+    let number: Int?
+    let tint: Color
+    var filled = true
+
+    var body: some View {
+        Text(number.map(String.init) ?? "W")
+            .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(filled ? .black : tint)
+            .frame(width: 26, height: 26)
+            .background { if filled { Circle().fill(tint) } else { Circle().strokeBorder(tint, lineWidth: 1.5) } }
+    }
+}
+
+struct SetRow: View {
+    let set: LoggedSet
+    /// nil = warm-up
+    let number: Int?
+    var isRecord = false
+    var lastTime: SetValue?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SetBadge(number: number, tint: number == nil ? .secondary : Theme.done, filled: number != nil)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(set.weight > 0 ? "\(Format.weight(set.weight)) × \(set.reps)" : "BW × \(set.reps)")
+                    .font(.number(.title3))
+                    .foregroundStyle(number == nil ? .secondary : .primary)
+                if let rir = set.rir, number != nil {
+                    Text("@\(RIR.label(rir))")
+                        .font(.number(.subheadline, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if isRecord {
+                Image(systemName: "trophy.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.record)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel("Best set yet")
+            }
+            Spacer(minLength: 8)
+            if let lastTime {
+                Text(Format.set(lastTime))
+                    .font(.number(.footnote, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Last time \(Format.set(lastTime))")
+            }
+        }
+        .lineLimit(1)
+        .frame(minHeight: 42)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct PlannedSetRow: View {
+    let number: Int
+    let isNext: Bool
+    let lastTime: SetValue?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SetBadge(number: number, tint: isNext ? Theme.accent : .secondary.opacity(0.6), filled: false)
+            Text(isNext ? "Up next" : "–")
+                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .foregroundStyle(isNext ? Theme.accent : .secondary)
+            Spacer(minLength: 8)
+            if let lastTime {
+                Text(Format.set(lastTime))
+                    .font(.number(.footnote, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minHeight: 42)
+    }
+}

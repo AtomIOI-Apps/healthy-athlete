@@ -103,6 +103,9 @@ final class WorkoutSession {
 
     var orderedItems: [SessionItem] { (items ?? []).sorted { $0.position < $1.position } }
     var isActive: Bool { endedAt == nil }
+    var plannedSetCount: Int { (items ?? []).reduce(0) { $0 + $1.targetSets } }
+    /// Planned sets logged; extra sets beyond an exercise's target don't count twice.
+    var plannedSetsDone: Int { (items ?? []).reduce(0) { $0 + min($1.workingSetCount, $1.targetSets) } }
     var allSets: [LoggedSet] { (items ?? []).flatMap { $0.sets ?? [] } }
     var lastSet: LoggedSet? { allSets.max { $0.completedAt < $1.completedAt } }
 }
@@ -141,6 +144,7 @@ final class SessionItem {
 
     var orderedSets: [LoggedSet] { (sets ?? []).sorted { $0.completedAt < $1.completedAt } }
     var workingSetCount: Int { (sets ?? []).filter { !$0.isWarmup }.count }
+    var isFinished: Bool { workingSetCount >= targetSets }
     var displayName: String { exercise?.name ?? (exerciseName.isEmpty ? "Deleted exercise" : exerciseName) }
 }
 
@@ -152,6 +156,8 @@ final class LoggedSet {
     var rir: Int?
     var isWarmup: Bool = false
     var completedAt: Date = Date()
+    /// Rest after this set when you changed it on the timer (0 = skipped); nil = the exercise's rest.
+    var restOverrideSeconds: Int?
     var item: SessionItem?
 
     init(weight: Double, reps: Int, rir: Int?, isWarmup: Bool, completedAt: Date = Date()) {
@@ -162,6 +168,9 @@ final class LoggedSet {
         self.isWarmup = isWarmup
         self.completedAt = completedAt
     }
+
+    /// How long to rest after this set.
+    var restSeconds: Int { restOverrideSeconds ?? item?.restSeconds ?? 0 }
 
     var value: SetValue {
         SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)

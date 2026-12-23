@@ -24,4 +24,11 @@ public enum Rest {
         let target = targetSeconds.flatMap { $0 > 0 ? TimeInterval($0) : nil }
         return RestState(lastSetAt: lastSetAt, elapsed: max(0, now.timeIntervalSince(lastSetAt)), target: target)
     }
+
+    /// New rest target after tapping +15 / −15. Once the rest is over, adding time counts from
+    /// now, so +15 always means 15 more seconds of rest.
+    public static func adjustedTarget(_ target: Int, elapsed: TimeInterval, by delta: Int) -> Int {
+        let base = delta > 0 ? max(target, Int(elapsed.rounded(.up))) : target
+        return max(0, base + delta)
+    }
 }
