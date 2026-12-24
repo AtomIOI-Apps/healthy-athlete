@@ -34,6 +34,17 @@ final class UpcomingSetsTests: XCTestCase {
         XCTAssertEqual(numbers(today: [first], target: 4, picked: [2: heavier]).map(\.weight), [185, 195, 195], "from a pick")
     }
 
+    func testSwitchingMachines() {
+        let hoist = [SetValue(weight: 110, reps: 12, rir: 2, machine: "Hoist"), SetValue(weight: 110, reps: 11, rir: 1, machine: "Hoist")]
+        func upcoming(lastTime: [SetValue]) -> [SetNumbers] {
+            UpcomingSets.numbers(today: [first], targetSets: 3, machine: "Hoist", picked: [:], current: nil) {
+                Machines.suggestion(on: "Hoist", today: $0, lastTime: lastTime, elsewhere: [], targetRepMin: 6, target: nil)
+            }
+        }
+        XCTAssertEqual(upcoming(lastTime: hoist).map(\.reps), [12, 11], "the new machine's sets, from its first")
+        XCTAssertEqual(upcoming(lastTime: []).map(\.weight), [185, 185], "first time there: start from the other machine")
+    }
+
     func testNumbersStayInRange() {
         let numbers = SetNumbers(weight: -5, reps: 0, rir: 9)
         XCTAssertEqual(numbers, SetNumbers(weight: 0, reps: 1, rir: RIR.max))

@@ -206,6 +206,55 @@ final class HealthyAthleteUITests: XCTestCase {
         assertValue(reps, "7", "heavier means fewer reps")
     }
 
+    /// Bench is loaded with plates by its name; the row isn't until you say so.
+    func testPlatesFollowTheWeight() {
+        let app = openWorkout()
+        let plates = app.buttons["plates"]
+        XCTAssertTrue(plates.waitForExistence(timeout: 5))
+        XCTAssertEqual(plates.label, "45 + 25 each side")
+        let weight = wheel("weightWheel", in: app)
+        stepUp(weight)
+        assertValue(weight, "190")
+        XCTAssertEqual(plates.label, "45 + 25 + 2.5 each side")
+        snap("26-plates")
+
+        plates.tap()
+        XCTAssertTrue(app.buttons["plate-25"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap("27-plate-sheet")
+        app.buttons["plate-2.5"].tap()
+        let use = app.buttons["useWeight-185"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5), "190 needs a 2.5")
+        snap("28-plate-sheet-closest")
+        use.tap()
+        XCTAssertEqual(app.staticTexts["platesPerSide"].label, "45 + 25 each side")
+        app.buttons["plate-2.5"].tap()
+        app.buttons["platesDone"].tap()
+        assertValue(weight, "185", "the closest weight goes on the wheel")
+    }
+
+    func testPlatesCanBeTurnedOnForAnyExercise() {
+        let app = openWorkout()
+        app.buttons["showWorkout"].tap()
+        let row = app.buttons["open-Chest-Supported Row"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["plan-Chest-Supported Row"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["plates"].exists)
+        snap("29-no-plates")
+
+        app.buttons["menu-Chest-Supported Row"].tap()
+        app.buttons["Plates…"].tap()
+        let toggle = app.switches["usesPlates"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        // The middle of the row is its label; the switch sits at the end.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["platesPerSide"].waitForExistence(timeout: 5))
+        app.buttons["platesDone"].tap()
+        XCTAssertTrue(app.buttons["plates"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["plates"].label, "45 + 2.5 each side", "140 on a 45 lb bar")
+    }
+
     func testWheelSpins() {
         let app = openWorkout()
         let weight = wheel("weightWheel", in: app)
@@ -367,6 +416,7 @@ final class HealthyAthleteUITests: XCTestCase {
         hoist.tap()
         assertValue(wheel("weightWheel", in: app), "110", "the Hoist's own numbers")
         XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 110×12 @2")
+        XCTAssertTrue(app.buttons["upcoming-2"].label.contains("110 × 11"), "later sets too, got \(app.buttons["upcoming-2"].label)")
         app.buttons["logSet"].tap()
         XCTAssertTrue(app.buttons["set-1"].waitForExistence(timeout: 5))
 

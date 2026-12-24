@@ -328,6 +328,9 @@ struct ExerciseDetailView: View {
                     }
                 }
             }
+            Section("Plates") {
+                PlateSettings(exercise: exercise)
+            }
             Section("History") {
                 if history.isEmpty {
                     Text("No finished workouts with this exercise yet.").foregroundStyle(.secondary)
