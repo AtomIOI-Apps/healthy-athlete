@@ -22,6 +22,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Mid-workout edits (sets, reps/rest, swap, add, remove, reorder) → **Just today** or **Today + update template** | Exercise ⋯ menu |
 | Warm-up sets (excluded from "last time" and prefill) | Warm-up toggle |
 | Live Activity on the Lock Screen and in the Dynamic Island: change weight, reps and RIR, log the set, −15 / +15 rest, without unlocking | `HealthyAthleteLive`, `LiveWorkout`, `Shared/WorkoutActivity` |
+| Recap when you finish, kept in History: new records and a graph per exercise of your best set in each workout | `RecapView`, `AthleteKit/ExerciseProgress` |
 | History per session and per exercise, edit or delete any logged set | History / Exercises tabs |
 
 Planned next: log a set by voice from the Live Activity ("6 reps at 145").

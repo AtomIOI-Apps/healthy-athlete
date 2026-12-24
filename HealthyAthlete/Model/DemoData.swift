@@ -95,6 +95,48 @@ enum DemoData {
             context.insert(warm); warm.item = first
             context.insert(work); work.item = first
         }
+        if ProcessInfo.processInfo.arguments.contains("-demo-recap") {
+            seedRecap(active, lifts: [bench, row, incline, lateral], in: context)
+        }
         try? context.save()
+    }
+
+    /// `-demo-recap`: six more weeks of history and a workout that's ready to finish.
+    private static func seedRecap(_ active: WorkoutSession, lifts: [Exercise], in context: ModelContext) {
+        func log(_ sets: [(Double, Int)], on item: SessionItem, from start: Date) {
+            for (i, set) in sets.enumerated() {
+                let logged = LoggedSet(weight: set.0, reps: set.1, rir: 1, isWarmup: false,
+                                       completedAt: start.addingTimeInterval(Double(i) * 150))
+                context.insert(logged)
+                logged.item = item
+            }
+        }
+        let weeks: [[(Double, Int)]] = [
+            [(165, 8), (130, 10), (50, 10), (17.5, 14)],
+            [(165, 10), (130, 11), (50, 12), (17.5, 15)],
+            [(170, 9), (135, 10), (55, 9), (17.5, 17)],
+            [(175, 8), (135, 11), (55, 10), (20, 13)],
+            [(175, 9), (135, 12), (55, 12), (20, 14)],
+            [(180, 8), (140, 11), (60, 10), (20, 14)],
+        ]
+        for (week, sets) in weeks.enumerated() {
+            let start = Date().addingTimeInterval(-Double(17 + 7 * (weeks.count - 1 - week)) * 86_400)
+            let session = WorkoutSession(name: "Upper A", template: active.template)
+            session.startedAt = start
+            session.endedAt = start.addingTimeInterval(55 * 60)
+            context.insert(session)
+            for (i, lift) in lifts.enumerated() {
+                let item = SessionItem(position: i, exercise: lift)
+                context.insert(item)
+                item.session = session
+                log([sets[i], (sets[i].0, sets[i].1 - 1)], on: item, from: start.addingTimeInterval(Double(i) * 720))
+            }
+        }
+        // Bench: heavier and best. Row: a little down. Incline: heavier for fewer reps. Raise: level.
+        active.startedAt = Date().addingTimeInterval(-52 * 60)
+        let today: [[(Double, Int)]] = [[(190, 9)], [(140, 11), (140, 10)], [(65, 7), (60, 9)], [(20, 15), (20, 13)]]
+        for (item, sets) in zip(active.orderedItems, today) {
+            log(sets, on: item, from: Date().addingTimeInterval(Double(item.position - 5) * 480))
+        }
     }
 }

@@ -87,6 +87,7 @@ struct SessionDetailView: View {
     @State private var editingSet: LoggedSet?
 
     var body: some View {
+        let recaps = session.recaps
         List {
             Section {
                 LabeledContent("Started", value: session.startedAt.formatted(date: .abbreviated, time: .shortened))
@@ -95,8 +96,19 @@ struct SessionDetailView: View {
                 }
             }
             .listRowBackground(Theme.card)
+            if recaps.contains(where: { !$0.progress.records.isEmpty }) {
+                Section {
+                    RecordList(recaps: recaps).padding(.vertical, 6)
+                }
+                .listRowBackground(Theme.card)
+            }
             ForEach(session.orderedItems.filter { !($0.sets ?? []).isEmpty }) { item in
                 Section(item.displayName) {
+                    if let recap = recaps.first(where: { $0.id == item.id }), recap.progress.points.count > 1 {
+                        ProgressGraph(recap: recap)
+                            .padding(.vertical, 6)
+                            .listRowBackground(Theme.card)
+                    }
                     let working = item.orderedSets.filter { !$0.isWarmup }
                     ForEach(item.orderedSets) { set in
                         SetRow(set: set, number: set.isWarmup ? nil : (working.firstIndex { $0.id == set.id } ?? 0) + 1)

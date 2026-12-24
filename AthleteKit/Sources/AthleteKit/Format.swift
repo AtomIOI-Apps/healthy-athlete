@@ -30,6 +30,9 @@ public enum Format {
         return text
     }
 
+    /// "185 × 8", "BW × 12"
+    public static func plainSet(_ set: SetValue) -> String { "\(load(set.weight)) × \(set.reps)" }
+
     /// Working sets joined: "185×8 @2, 185×8 @2, 185×7 @1". Warm-ups skipped unless asked.
     public static func sets(_ sets: [SetValue], includeWarmups: Bool = false) -> String {
         sets.filter { includeWarmups || !$0.isWarmup }.map(set).joined(separator: ", ")

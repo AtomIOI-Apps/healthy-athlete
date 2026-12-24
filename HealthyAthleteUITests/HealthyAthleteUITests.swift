@@ -293,11 +293,42 @@ final class HealthyAthleteUITests: XCTestCase {
         app.buttons["finishWorkout"].tap()
         let confirm = app.buttons["confirmFinish"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 new record"].exists)
         snap("15-finish")
         confirm.tap()
         XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch.exists)
         snap("16-home-idle")
+    }
+
+    func testRecapShowsRecordsAndGraphs() {
+        let app = launch(["-demo-recap"])
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForExistence(timeout: 5))
+        app.buttons["finishWorkout"].tap()
+        let confirm = app.buttons["confirmFinish"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 new records"].exists)
+        XCTAssertTrue(app.staticTexts["Best and heaviest yet, was 185 × 9"].exists)
+        XCTAssertTrue(app.staticTexts["Heaviest yet, was 60 lb"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["graph-Bench Press"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 1)
+        snap("26-recap")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        snap("27-recap-scrolled")
+        XCTAssertTrue(confirm.isHittable, "finishing never needs scrolling")
+        confirm.tap()
+
+        // The same graphs stay with the workout in History.
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["History"].tap()
+        app.staticTexts["Upper A"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["2 new records"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap("28-history-recap")
     }
 
     func testTemplateEditPersistsWhenChosen() {
