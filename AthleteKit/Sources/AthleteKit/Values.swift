@@ -9,13 +9,17 @@ public struct SetValue: Codable, Hashable, Sendable {
     public var rir: Int?
     public var isWarmup: Bool
     public var completedAt: Date
+    /// See `Machines`. nil = not named.
+    public var machine: String?
 
-    public init(weight: Double, reps: Int, rir: Int? = nil, isWarmup: Bool = false, completedAt: Date = Date()) {
+    public init(weight: Double, reps: Int, rir: Int? = nil, isWarmup: Bool = false, completedAt: Date = Date(),
+                machine: String? = nil) {
         self.weight = weight
         self.reps = reps
         self.rir = rir
         self.isWarmup = isWarmup
         self.completedAt = completedAt
+        self.machine = machine
     }
 }
 
@@ -34,6 +38,13 @@ public struct PerformanceRecord: Equatable, Sendable {
     }
 
     public var workingSets: [SetValue] { sets.filter { !$0.isWarmup } }
+
+    /// The same workout with only the sets from one machine.
+    public func on(_ machine: String?) -> PerformanceRecord {
+        var record = self
+        record.sets = Machines.sets(sets, on: machine)
+        return record
+    }
 }
 
 public enum RIR {

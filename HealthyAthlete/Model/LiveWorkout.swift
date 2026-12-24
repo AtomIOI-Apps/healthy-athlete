@@ -57,14 +57,38 @@ final class LiveWorkout {
 
     /// Fills in the numbers for the exercise's next set, unless they already are for that set.
     func prefill(for item: SessionItem) {
+        if draft.itemID != item.id { keepDraft(leavingFor: item) }
         var next = draft
-        next.follow(itemID: item.id, loggedSets: item.sets?.count ?? 0) { WorkoutActions.suggestion(for: item) }
+        next.follow(itemID: item.id, loggedSets: item.sets?.count ?? 0) { WorkoutActions.startingNumbers(for: item) }
         if next != draft { draft = next }
     }
 
-    /// Drops what you picked and goes back to the suggested numbers.
+    /// Opening another exercise keeps what you set on the wheels for this one.
+    private func keepDraft(leavingFor other: SessionItem) {
+        guard !draft.isWarmup, let context = other.modelContext,
+              let item = other.session?.orderedItems.first(where: { $0.id == draft.itemID }),
+              (item.sets?.count ?? 0) == draft.loggedSets,
+              draft.numbers != SetNumbers(WorkoutActions.startingNumbers(for: item)) else { return }
+        WorkoutActions.pick(draft.numbers, forSetAt: item.workingSetCount, of: item, in: context)
+    }
+
+    /// Chooses the numbers for a later set; nil goes back to the suggested ones.
+    func pick(_ numbers: SetNumbers?, forSetAt index: Int, of item: SessionItem, in context: ModelContext) {
+        WorkoutActions.pick(numbers, forSetAt: index, of: item, in: context)
+        // The set can become the next one while you're choosing, by logging from the Lock Screen.
+        if draft.itemID == item.id, !draft.isWarmup, index == item.workingSetCount { resetDraft(for: item) }
+    }
+
+    /// Drops what's on the wheels and goes back to the numbers the set starts with.
     func resetDraft(for item: SessionItem) {
-        draft = SetDraft(itemID: item.id, loggedSets: item.sets?.count ?? 0, suggestion: WorkoutActions.suggestion(for: item))
+        draft = SetDraft(itemID: item.id, loggedSets: item.sets?.count ?? 0,
+                         suggestion: WorkoutActions.startingNumbers(for: item))
+    }
+
+    /// Puts the next sets on another machine, with that machine's numbers.
+    func setMachine(_ machine: String?, on item: SessionItem, in context: ModelContext) {
+        WorkoutActions.setMachine(machine, on: item, in: context)
+        if draft.itemID == item.id { resetDraft(for: item) }
     }
 
     /// Logs the draft on `item`, then moves on: the same exercise until it's done, then the next one.
@@ -165,13 +189,22 @@ final class LiveWorkout {
         }
     }
 
+    private func plates(for item: SessionItem) -> String? {
+        guard let setup = item.exercise?.plateSetup else { return nil }
+        let match = Plates.match(draft.weight, setup: setup, available: PlateRack.available)
+        guard match.isExact, let load = match.below, !load.perSide.isEmpty else { return nil }
+        return load.shortText
+    }
+
     private func state(of session: WorkoutSession) -> WorkoutActivityAttributes.ContentState {
         let item = activeItem(in: session)
         if let item { prefill(for: item) }
         return .init(
             next: item.map {
                 .init(exercise: $0.displayName, setLabel: $0.nextSetLabel(isWarmup: draft.isWarmup),
-                      lastTime: draft.isWarmup ? nil : WorkoutActions.suggestion(for: $0).lastTimeSameSet.map(Format.set))
+                      machine: $0.machine,
+                      lastTime: draft.isWarmup ? nil : WorkoutActions.suggestion(for: $0).lastTimeSameSet.map(Format.set),
+                      plates: plates(for: $0))
             },
             rest: session.lastSet.map {
                 .init(start: $0.completedAt, end: $0.completedAt.addingTimeInterval(TimeInterval($0.restSeconds)))

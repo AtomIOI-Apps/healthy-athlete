@@ -103,15 +103,20 @@ struct SessionDetailView: View {
                 .listRowBackground(Theme.card)
             }
             ForEach(session.orderedItems.filter { !($0.sets ?? []).isEmpty }) { item in
-                Section(item.displayName) {
-                    if let recap = recaps.first(where: { $0.id == item.id }), recap.progress.points.count > 1 {
-                        ProgressGraph(recap: recap)
-                            .padding(.vertical, 6)
-                            .listRowBackground(Theme.card)
+                let machines = item.machinesUsed
+                Section([item.displayName, machines.count == 1 ? machines[0] : nil].compactMap(\.self).joined(separator: " · ")) {
+                    ForEach(recaps.filter { $0.itemID == item.id && $0.progress.points.count > 1 }) { recap in
+                        VStack(alignment: .leading, spacing: 6) {
+                            if machines.count > 1 { Text(recap.machine ?? "Machine not named").font(.headline) }
+                            ProgressGraph(recap: recap)
+                        }
+                        .padding(.vertical, 6)
+                        .listRowBackground(Theme.card)
                     }
                     let working = item.orderedSets.filter { !$0.isWarmup }
                     ForEach(item.orderedSets) { set in
-                        SetRow(set: set, number: set.isWarmup ? nil : (working.firstIndex { $0.id == set.id } ?? 0) + 1)
+                        SetRow(set: set, number: set.isWarmup ? nil : (working.firstIndex { $0.id == set.id } ?? 0) + 1,
+                               machine: machines.count > 1 ? set.machineLabel : nil)
                             .onTapGesture { editingSet = set }
                             .listRowBackground(Theme.card)
                     }

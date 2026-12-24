@@ -90,8 +90,8 @@ private struct SetTitle: View {
 
     private var detail: String {
         guard let next = context.state.next else { return "\(context.state.setsDone)/\(context.state.setsPlanned) sets" }
-        guard showsLastTime, let last = next.lastTime else { return next.setLabel }
-        return "\(next.setLabel) · last \(last)"
+        let last = showsLastTime ? next.lastTime.map { "last \($0)" } : nil
+        return [next.setLabel, next.machine, last].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -157,7 +157,7 @@ private struct SetControls: View {
         } else {
             VStack(spacing: 6) {
                 HStack(spacing: 8) {
-                    stepper(value: Format.load(draft.weight), unit: draft.weight > 0 ? "LB" : "WEIGHT",
+                    stepper(value: Format.load(draft.weight), unit: weightUnit,
                             name: "weight", down: .weightDown, up: .weightUp)
                     stepper(value: "\(draft.reps)", unit: draft.reps == 1 ? "REP" : "REPS",
                             name: "reps", down: .repsDown, up: .repsUp)
@@ -172,6 +172,11 @@ private struct SetControls: View {
                 }
             }
         }
+    }
+
+    /// The plates to load where there are any, else the unit.
+    private var weightUnit: String {
+        context.state.next?.plates ?? (draft.weight > 0 ? "LB" : "WEIGHT")
     }
 
     private var isResting: Bool {

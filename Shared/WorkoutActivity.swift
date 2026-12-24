@@ -21,8 +21,12 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var exercise: String
         /// "Set 2 of 3"
         var setLabel: String
+        /// "Hoist"; nil = not named.
+        var machine: String?
         /// "185×8 @1", the same set last time.
         var lastTime: String?
+        /// "45+25", one side's plates; nil when it isn't loaded with plates or they can't make the weight.
+        var plates: String?
     }
 
     struct RestPeriod: Codable, Hashable {

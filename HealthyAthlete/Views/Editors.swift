@@ -115,6 +115,7 @@ struct EditSetView: View {
     @State private var reps: Int = 0
     @State private var rir: Int = Prefill.defaultRIR
     @State private var isWarmup = false
+    @State private var machine: String?
 
     var body: some View {
         NavigationStack {
@@ -124,6 +125,12 @@ struct EditSetView: View {
                               increment: set.item?.exercise?.weightIncrement ?? 5)
                         .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
                     Toggle("Warm-up", isOn: $isWarmup)
+                    if machines.contains(where: { $0 != nil }) {
+                        Picker("Machine", selection: $machine) {
+                            ForEach(machines, id: \.self) { Text($0 ?? Self.unnamed).tag($0) }
+                        }
+                        .accessibilityIdentifier("setMachine")
+                    }
                 } footer: {
                     Text("Logged \(set.completedAt.formatted(date: .abbreviated, time: .shortened))")
                 }
@@ -146,6 +153,7 @@ struct EditSetView: View {
                         // A set logged without RIR stays that way unless you set one.
                         if set.rir != nil || rir != Prefill.defaultRIR { set.rir = rir }
                         set.isWarmup = isWarmup
+                        set.machine = machine
                         try? context.save()
                         Haptics.logged()
                         dismiss()
@@ -157,10 +165,75 @@ struct EditSetView: View {
                 reps = set.reps
                 rir = set.rir ?? Prefill.defaultRIR
                 isWarmup = set.isWarmup
+                // The list has one spelling per machine, so pick that one.
+                machine = machines.first { Machines.same($0, set.machine) } ?? set.machine
             }
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Theme.sheet)
+    }
+
+    private static var unnamed: String { "Not named" }
+
+    private var machines: [String?] { self.set.item.map { WorkoutActions.machines(for: $0) } ?? [] }
+}
+
+/// Set the weight and reps of a planned set before you get to it.
+struct UpcomingSetSheet: View {
+    let set: UpcomingSet
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(LiveWorkout.self) private var live
+    /// The same rules as the logger: a new weight suggests reps until you pick them.
+    @State private var draft: SetDraft
+
+    init(set: UpcomingSet) {
+        self.set = set
+        _draft = State(initialValue: SetDraft(itemID: set.item.id, loggedSets: set.index, suggestion: set.numbers.suggestion))
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Set \(set.index + 1) of \(set.item.targetSets)").font(.title3.bold())
+                    Text(set.lastTime.map { "\(set.item.displayName) · last \(Format.set($0))" } ?? set.item.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                if set.isPicked {
+                    Button("Reset") { save(nil) }
+                        .font(.system(.body, weight: .semibold))
+                        .accessibilityHint("Goes back to the suggested numbers")
+                        .accessibilityIdentifier("resetUpcoming")
+                }
+            }
+            SetInputs(weight: Binding(get: { draft.weight }, set: { draft.setWeight($0) }),
+                      reps: Binding(get: { draft.reps }, set: { draft.setReps($0) }),
+                      rir: Binding(get: { draft.rir }, set: { draft.setRIR($0) }),
+                      increment: set.item.exercise?.weightIncrement ?? 5, maxHeight: 180)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            Button("Save") { save(draft.numbers) }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("saveUpcoming")
+        }
+        .padding(20)
+        .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("upcomingSheet")
+        .presentationDetents([.height(360)])
+        .presentationBackground(Theme.sheet)
+        .presentationDragIndicator(.visible)
+        .presentationContentInteraction(.scrolls)
+    }
+
+    private func save(_ numbers: SetNumbers?) {
+        Haptics.tap()
+        withAnimation(Theme.spring) { live.pick(numbers, forSetAt: set.index, of: set.item, in: context) }
+        dismiss()
     }
 }
 
@@ -255,6 +328,9 @@ struct ExerciseDetailView: View {
                     }
                 }
             }
+            Section("Plates") {
+                PlateSettings(exercise: exercise)
+            }
             Section("History") {
                 if history.isEmpty {
                     Text("No finished workouts with this exercise yet.").foregroundStyle(.secondary)
@@ -264,8 +340,11 @@ struct ExerciseDetailView: View {
                         Text(item.session?.startedAt.formatted(date: .abbreviated, time: .omitted) ?? "")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(Format.sets(item.orderedSets.map(\.value)))
-                            .font(.subheadline.monospacedDigit())
+                        ForEach(item.machinesUsed.reversed(), id: \.self) { machine in
+                            let sets = Format.sets(Machines.sets(item.orderedSets.map(\.value), on: machine))
+                            Text([machine, sets].compactMap(\.self).joined(separator: ": "))
+                                .font(.subheadline.monospacedDigit())
+                        }
                     }
                 }
             }

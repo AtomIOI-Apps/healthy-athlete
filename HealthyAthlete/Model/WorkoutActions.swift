@@ -19,6 +19,7 @@ enum WorkoutActions {
             item.targetReps = t.targetReps
             item.targetRIR = t.targetRIR
             item.targetNote = t.targetNote
+            item.machine = lastMachine(for: t.exercise, excluding: session)
             context.insert(item)
             item.session = session
         }
@@ -44,6 +45,7 @@ enum WorkoutActions {
     static func logSet(on item: SessionItem, weight: Double, reps: Int, rir: Int?, isWarmup: Bool,
                        in context: ModelContext) -> LoggedSet {
         let set = LoggedSet(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup)
+        set.machine = item.machine
         context.insert(set)
         set.item = item
         try? context.save()
@@ -102,20 +104,39 @@ enum WorkoutActions {
 
     // MARK: History
 
-    /// The numbers to start from for the exercise's next working set.
+    /// The numbers to start from for the exercise's next working set on its machine.
     static func suggestion(for item: SessionItem) -> SetSuggestion {
-        let lastTime = lastPerformance(of: item.exercise, excluding: item.session)?.orderedSets.map(\.value) ?? []
-        return Prefill.suggestion(today: item.orderedSets.map(\.value), lastTime: lastTime, targetRepMin: item.repMin,
-                                  target: item.target)
+        suggester(for: item)(item.orderedSets.map(\.value))
     }
 
-    /// Last finished session's sets for this exercise, excluding the current session.
-    static func lastPerformance(of exercise: Exercise?, excluding session: WorkoutSession?) -> SessionItem? {
-        guard let exercise else { return nil }
-        let candidates = (exercise.sessionItems ?? []).filter { $0.session != nil }
-        let records = candidates.compactMap { performance($0) }
-        guard let best = History.lastPerformance(in: records, excludingSession: session?.id) else { return nil }
-        return candidates.first { $0.session?.id == best.sessionID }
+    /// Suggests the set after the given ones. Looks up the history once, so it's cheap to call again.
+    static func suggester(for item: SessionItem) -> ([SetValue]) -> SetSuggestion {
+        let machine = item.machine, repMin = item.repMin, target = item.target
+        let lastTime = lastPerformance(of: item.exercise, on: machine, excluding: item.session)?.sets ?? []
+        let elsewhere = priorSets(of: item.exercise, excluding: item.session)
+        return { today in
+            Machines.suggestion(on: machine, today: today, lastTime: lastTime, elsewhere: elsewhere,
+                                targetRepMin: repMin, target: target)
+        }
+    }
+
+    /// What the wheels start at for the exercise's next working set: the numbers you picked
+    /// ahead of time, else the suggested ones.
+    static func startingNumbers(for item: SessionItem) -> SetSuggestion {
+        item.pickedSets[item.workingSetCount]?.suggestion ?? suggestion(for: item)
+    }
+
+    /// Keeps numbers for a set you haven't got to yet; nil goes back to the suggested ones.
+    static func pick(_ numbers: SetNumbers?, forSetAt index: Int, of item: SessionItem, in context: ModelContext) {
+        item.pickedSets[index] = numbers
+        try? context.save()
+    }
+
+    /// Last finished session's sets for this exercise on this machine, excluding the current session.
+    static func lastPerformance(of exercise: Exercise?, on machine: String?,
+                                excluding session: WorkoutSession?) -> PerformanceRecord? {
+        History.lastPerformance(in: (exercise?.sessionItems ?? []).compactMap { performance($0) },
+                                excludingSession: session?.id, machine: machine)
     }
 
     /// Every set of this exercise from finished sessions other than `session`.
@@ -131,10 +152,46 @@ enum WorkoutActions {
                                  sessionFinished: session.endedAt != nil, sets: item.orderedSets.map(\.value))
     }
 
-    /// For the recap; nil when the exercise has no working set in this workout.
-    static func progress(of item: SessionItem) -> ExerciseProgress? {
-        guard let today = performance(item) else { return nil }
-        return ExerciseProgress(today: today, others: (item.exercise?.sessionItems ?? []).compactMap { performance($0) })
+    /// For the recap: one per machine used in this workout, in the order you used them.
+    /// Empty when the exercise has no working set.
+    static func progress(of item: SessionItem) -> [(machine: String?, progress: ExerciseProgress)] {
+        guard let today = performance(item) else { return [] }
+        let others = (item.exercise?.sessionItems ?? []).compactMap { performance($0) }
+        return Machines.used(in: today.workingSets).reversed().compactMap { machine in
+            ExerciseProgress(today: today.on(machine), others: others.map { $0.on(machine) }).map { (machine, $0) }
+        }
+    }
+
+    // MARK: Machines
+
+    /// The machine you used most recently for this exercise, which a new workout starts on.
+    static func lastMachine(for exercise: Exercise?, excluding session: WorkoutSession?) -> String? {
+        Machines.used(in: priorSets(of: exercise, excluding: session)).first ?? nil
+    }
+
+    /// Every machine this exercise has been done on, most recent first, plus the one chosen now.
+    static func machines(for item: SessionItem) -> [String?] {
+        let all = (item.exercise?.sessionItems ?? []).flatMap { ($0.sets ?? []).map(\.value) }
+        let used = Machines.used(in: all)
+        return used.contains { Machines.same($0, item.machine) } ? used : [item.machine] + used
+    }
+
+    /// The next sets go on `machine`. Sets already logged stay on theirs; numbers you picked ahead
+    /// were for the old machine, so they go.
+    static func setMachine(_ machine: String?, on item: SessionItem, in context: ModelContext) {
+        item.machine = machine
+        item.pickedSets = [:]
+        try? context.save()
+    }
+
+    /// Renames a machine everywhere this exercise used it. `old` nil names the sets that have none;
+    /// a `new` that's already in use combines the two.
+    static func renameMachine(_ old: String?, to new: String, of exercise: Exercise, in context: ModelContext) {
+        for item in exercise.sessionItems ?? [] {
+            if Machines.same(item.machine, old) { item.machine = new }
+            for set in item.sets ?? [] where Machines.same(set.machine, old) { set.machine = new }
+        }
+        try? context.save()
     }
 
     // MARK: Notes
@@ -184,12 +241,16 @@ enum WorkoutActions {
                 if item.exercise?.id != p.exerciseID, let ex = exercise(p.exerciseID, context) {
                     item.exercise = ex
                     item.exerciseName = ex.name
-                    item.clearTarget()  // the coach's target was for the old exercise
+                    item.machine = lastMachine(for: ex, excluding: session)
+                    // The coach's target and the numbers you picked were for the old exercise.
+                    item.clearTarget()
+                    item.pickedSets = [:]
                 }
             } else {
                 let item = SessionItem(position: index, exercise: exercise(p.exerciseID, context),
                                        targetSets: p.targetSets, repMin: p.repMin, repMax: p.repMax,
                                        restSeconds: p.restSeconds, id: p.id)
+                item.machine = lastMachine(for: item.exercise, excluding: session)
                 context.insert(item)
                 item.session = session
             }

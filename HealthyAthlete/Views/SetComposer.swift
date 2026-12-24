@@ -6,6 +6,7 @@ import AthleteKit
 struct SetComposer: View {
     let item: SessionItem
     let onLog: () -> Void
+    let onPlates: () -> Void
 
     @Environment(LiveWorkout.self) private var live
 
@@ -28,6 +29,9 @@ struct SetComposer: View {
             header
             SetInputs(weight: weight, reps: reps, rir: rir,
                       increment: item.exercise?.weightIncrement ?? 5, maxHeight: 200)
+            if let setup = item.exercise?.plateSetup {
+                PlateRow(weight: draft.weight, setup: setup, action: onPlates)
+            }
             HStack(spacing: 8) {
                 warmupButton
                 Button(action: onLog) {
@@ -53,12 +57,18 @@ struct SetComposer: View {
                 .layoutPriority(1)
                 .accessibilityIdentifier("composerSet")
             Spacer(minLength: 8)
-            if !draft.isWarmup, let beat = WorkoutActions.suggestion(for: item).lastTimeSameSet {
+            let suggestion = WorkoutActions.suggestion(for: item)
+            if !draft.isWarmup, let beat = suggestion.lastTimeSameSet {
                 Text("Last \(Format.set(beat))")
                     .font(.number(.subheadline))
                     .foregroundStyle(Theme.accent)
                     .layoutPriority(1)
                     .accessibilityIdentifier("beatTarget")
+            } else if !draft.isWarmup, suggestion.startingWeight != nil {
+                Text(item.machine.map { "First time on \($0)" } ?? "First time on this machine")
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("firstTimeOnMachine")
             }
         }
         .lineLimit(1)

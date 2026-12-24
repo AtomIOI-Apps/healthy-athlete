@@ -2,18 +2,26 @@ import SwiftUI
 import Charts
 import AthleteKit
 
-/// One exercise you did, with its progress so far.
+/// One exercise you did on one machine, with its progress there so far.
 struct ExerciseRecap: Identifiable {
-    let id: UUID
-    let name: String
+    let itemID: UUID
+    let exercise: String
+    /// nil = not named.
+    let machine: String?
     let progress: ExerciseProgress
+
+    var id: String { "\(itemID)-\(machine ?? "")" }
+    /// "Chest-Supported Row · Hoist"
+    var name: String { [exercise, machine].compactMap(\.self).joined(separator: " · ") }
 }
 
 extension WorkoutSession {
     /// Exercises with a working set, in workout order.
     @MainActor var recaps: [ExerciseRecap] {
-        orderedItems.compactMap { item in
-            WorkoutActions.progress(of: item).map { ExerciseRecap(id: item.id, name: item.displayName, progress: $0) }
+        orderedItems.flatMap { item in
+            WorkoutActions.progress(of: item).map {
+                ExerciseRecap(itemID: item.id, exercise: item.displayName, machine: $0.machine, progress: $0.progress)
+            }
         }
     }
 }

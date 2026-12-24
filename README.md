@@ -13,9 +13,12 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Look: color wash per tab, Liquid Glass only on floating controls with a blur fallback before iOS 26 | `Theme` |
 | One panel for the set you're on: plan, today's sets, rest timer, logger. The other exercises are a tap away | `ActiveWorkoutView`, `ExerciseCard` |
 | One-tap set logging, prefilled from today's previous set / last time / the coach's target | `SetComposer` + `AthleteKit/Prefill` |
+| Upcoming sets show their numbers; tap one to change it ahead of time, and it's waiting on the wheels and the Live Activity when you get there | `ExerciseCard`, `UpcomingSetSheet`, `AthleteKit/UpcomingSets` |
 | Weight, reps and RIR wheels that tick as they spin; tap the middle for a keypad with no cursor | `Wheel`, `Inputs`, `AthleteKit/NumberEntry` |
+| Plate calculator on exercises loaded with plates (told by name, or set per exercise): what goes on each side for the weight on the wheel, using the plates you have. Also on the Live Activity | `PlateViews`, `AthleteKit/Plates` |
 | Reps suggestion when you change the weight, trophy on your best set yet | `AthleteKit/Strength` |
 | Finishing an exercise opens the next one | `AthleteKit/NextUp` |
+| Machines per exercise: switch mid-workout, and last time, suggestions and records stay separate for each one | `MachineSheet`, `AthleteKit/Machines` |
 | Last time's sets beside today's, set by set | `ExerciseCard` |
 | Rest timer starts automatically, −15 / +15 / skip, last set's clock time, notification that names the next exercise | `RestIsland`, `RestNotifications` |
 | Pinned form cue (always shown) + one-time "next time" note | Exercise ⋯ → Notes & history |

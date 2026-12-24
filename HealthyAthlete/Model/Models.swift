@@ -16,6 +16,12 @@ final class Exercise {
     var nextTimeNoteWrittenAt: Date?
     var defaultRestSeconds: Int = 120
     var weightIncrement: Double = 5
+    /// Whether to work out plates for it; nil = go by the name. See `plateSetup`.
+    var usesPlates: Bool?
+    /// The bar or sled; nil = the usual one for the name.
+    var barWeight: Double?
+    /// 2 = both ends of a bar, 1 = one stack; nil = go by the name.
+    var plateSides: Int?
     var createdAt: Date = Date()
 
     @Relationship(deleteRule: .nullify, inverse: \TemplateItem.exercise)
@@ -125,6 +131,10 @@ final class SessionItem {
     var targetReps: Int?
     var targetRIR: Int?
     var targetNote: String = ""
+    /// The machine the next set goes on; nil = not named. Each logged set keeps its own.
+    var machine: String?
+    /// See `pickedSets`.
+    var pickedSetsData: Data?
     var exercise: Exercise?
     var session: WorkoutSession?
 
@@ -144,6 +154,8 @@ final class SessionItem {
 
     var orderedSets: [LoggedSet] { (sets ?? []).sorted { $0.completedAt < $1.completedAt } }
     var workingSetCount: Int { (sets ?? []).filter { !$0.isWarmup }.count }
+    /// Machines with sets in this workout, most recent first; nil = sets without one.
+    var machinesUsed: [String?] { Machines.used(in: (sets ?? []).map(\.value)) }
     var isFinished: Bool { workingSetCount >= targetSets }
     var displayName: String { exercise?.name ?? (exerciseName.isEmpty ? "Deleted exercise" : exerciseName) }
 }
@@ -158,6 +170,8 @@ final class LoggedSet {
     var completedAt: Date = Date()
     /// Rest after this set when you changed it on the timer (0 = skipped); nil = the exercise's rest.
     var restOverrideSeconds: Int?
+    /// The machine it was done on; nil = not named.
+    var machine: String?
     var item: SessionItem?
 
     init(weight: Double, reps: Int, rir: Int?, isWarmup: Bool, completedAt: Date = Date()) {
@@ -169,11 +183,28 @@ final class LoggedSet {
         self.completedAt = completedAt
     }
 
+    /// For lists where sets are on different machines.
+    var machineLabel: String { machine ?? "Machine not named" }
+
     /// How long to rest after this set.
     var restSeconds: Int { restOverrideSeconds ?? item?.restSeconds ?? 0 }
 
     var value: SetValue {
-        SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt)
+        SetValue(weight: weight, reps: reps, rir: rir, isWarmup: isWarmup, completedAt: completedAt,
+                 machine: machine)
+    }
+}
+
+extension Exercise {
+    /// How it's loaded with plates; nil when it isn't.
+    var plateSetup: PlateSetup? {
+        usesPlates ?? (PlateSetup.guess(from: name) != nil) ? plateDefaults : nil
+    }
+
+    /// The setup it has, or would have with plates turned on.
+    var plateDefaults: PlateSetup {
+        let guess = PlateSetup.guess(from: name) ?? PlateSetup()
+        return PlateSetup(base: barWeight ?? guess.base, sides: plateSides ?? guess.sides)
     }
 }
 
@@ -190,6 +221,12 @@ extension TemplateItem {
 extension SessionItem {
     var repRangeText: String { repMin == repMax ? "\(repMin)" : "\(repMin)–\(repMax)" }
     var targetText: String { "\(targetSets) × \(repRangeText)" }
+
+    /// Numbers you chose for sets before getting to them, by position among the working sets (0 = the first).
+    var pickedSets: [Int: SetNumbers] {
+        get { pickedSetsData.flatMap { try? JSONDecoder().decode([Int: SetNumbers].self, from: $0) } ?? [:] }
+        set { pickedSetsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
 
     /// "Set 2 of 3" for the set you're about to do.
     func nextSetLabel(isWarmup: Bool) -> String {

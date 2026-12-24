@@ -20,12 +20,15 @@ struct ActiveWorkoutView: View {
     @State private var targetsItem: SessionItem?
     @State private var notesExercise: Exercise?
     @State private var editingSet: LoggedSet?
+    @State private var editingUpcoming: UpcomingSet?
     @State private var showAddExercise = false
     @State private var showFinish = false
     @State private var isResting = true
     /// The list of every exercise, until you tap one.
     @State private var showsOverview = false
     @State private var noteExercise: Exercise?
+    @State private var machineItem: SessionItem?
+    @State private var platesItem: SessionItem?
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -96,7 +99,11 @@ struct ActiveWorkoutView: View {
                     WorkoutActions.discard(session, in: context)
                 }
             }
+            .sheet(item: $machineItem) { MachineSheet(item: $0) }
             .sheet(item: $noteExercise) { NextTimeNoteSheet(exercise: $0) }
+            .sheet(item: $platesItem) { item in
+                if let exercise = item.exercise { PlateSheet(item: item, exercise: exercise) }
+            }
             .sheet(isPresented: $showAddExercise) {
                 ExercisePickerView(excluded: Set(items.compactMap { $0.exercise?.id })) { exercise in
                     let new = PlanItem(exerciseID: exercise.id, restSeconds: exercise.defaultRestSeconds)
@@ -129,6 +136,7 @@ struct ActiveWorkoutView: View {
             .sheet(item: $editingSet) { set in
                 EditSetView(set: set)
             }
+            .sheet(item: $editingUpcoming) { UpcomingSetSheet(set: $0) }
         }
     }
 
@@ -144,8 +152,10 @@ struct ActiveWorkoutView: View {
                     session: session,
                     onFold: toggleOverview,
                     onEditSet: { editingSet = $0 },
+                    onEditUpcoming: { editingUpcoming = $0 },
                     onNote: { noteExercise = $0 },
                     onUseTarget: { live.draft.use(item.target) },
+                    onMachine: { machineItem = item },
                     menu: { menu(for: item) }
                 )
                 .id(item.id)
@@ -180,7 +190,10 @@ struct ActiveWorkoutView: View {
     private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 34, style: .continuous) }
 
     private func logger(_ item: SessionItem) -> some View {
-        SetComposer(item: item) { log(on: item) }
+        SetComposer(item: item, onLog: { log(on: item) }, onPlates: {
+            Haptics.tap()
+            platesItem = item
+        })
     }
 
     // MARK: Every exercise
@@ -261,9 +274,9 @@ struct ActiveWorkoutView: View {
         withAnimation(Theme.spring) {
             let set = live.log(on: item, in: context)
             let sets = item.orderedSets
-            let record = Strength.recordIndex(today: sets.map(\.value),
-                                              prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
-            if let record, sets[record].id == set.id { Haptics.celebrate() } else { Haptics.logged() }
+            let records = Machines.recordIndexes(today: sets.map(\.value),
+                                                 prior: WorkoutActions.priorSets(of: item.exercise, excluding: session))
+            if records.contains(where: { sets[$0].id == set.id }) { Haptics.celebrate() } else { Haptics.logged() }
         }
     }
 
@@ -280,8 +293,10 @@ struct ActiveWorkoutView: View {
             }
             .disabled(item.targetSets <= 1)
             Button { targetsItem = item } label: { Label("Reps & rest…", systemImage: "slider.horizontal.3") }
+            Button { platesItem = item } label: { Label("Plates…", systemImage: "circle.circle") }
             Button { notesExercise = item.exercise } label: { Label("Notes & history…", systemImage: "note.text") }
             Divider()
+            Button { machineItem = item } label: { Label("Change machine…", systemImage: "gearshape.2") }
             Button { swapItem = item } label: { Label("Swap exercise…", systemImage: "arrow.left.arrow.right") }
                 .disabled(!(item.sets ?? []).isEmpty)
             Button { request(PendingEdit(title: "Move \(item.displayName) up", edits: [.moveUp(exerciseID: exID)])) } label: {
@@ -313,10 +328,15 @@ struct ActiveWorkoutView: View {
     }
 
     private func apply(_ pending: PendingEdit, _ scope: EditScope) {
+        let drafted = items.first { $0.id == live.draft.itemID }?.exercise?.id
         withAnimation(Theme.spring) {
             for edit in pending.edits {
                 WorkoutActions.apply(edit, scope: scope, to: session, in: context)
             }
+        }
+        // After a swap the wheels still have the old exercise's numbers.
+        if let item = items.first(where: { $0.id == live.draft.itemID }), item.exercise?.id != drafted {
+            live.resetDraft(for: item)
         }
         pendingEdit = nil
         WorkoutActions.refreshRestNotification(for: session, focus: activeItem)
