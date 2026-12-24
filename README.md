@@ -7,6 +7,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 ## v1 features
 | Feature | Where |
 |---|---|
+| Today's workout, ready to start: from days in workout names ("Wed · Leg Pull"), else what you usually do on that weekday | `TodayCard`, `TodayPick` |
 | Templates (exercises, sets × rep range, rest), reorder, edit | Workout tab → Templates |
 | Workout in progress above the tab bar on every tab (iOS 26.2+), or as a card on the Workout tab before that | `WorkoutAccessory`, `LiveWorkoutCard` |
 | Look: color wash per tab, Liquid Glass only on floating controls with a blur fallback before iOS 26 | `Theme` |
@@ -22,6 +23,7 @@ Built on Linux, compiled and shipped by GitHub Actions to TestFlight. No Mac inv
 | Mid-workout edits (sets, reps/rest, swap, add, remove, reorder) → **Just today** or **Today + update template** | Exercise ⋯ menu |
 | Warm-up sets (excluded from "last time" and prefill) | Warm-up toggle |
 | Live Activity on the Lock Screen and in the Dynamic Island: change weight, reps and RIR, log the set, −15 / +15 rest, without unlocking | `HealthyAthleteLive`, `LiveWorkout`, `Shared/WorkoutActivity` |
+| Recap when you finish, kept in History: new records and a graph per exercise of your best set in each workout | `RecapView`, `AthleteKit/ExerciseProgress` |
 | History per session and per exercise, edit or delete any logged set | History / Exercises tabs |
 
 Planned next: log a set by voice from the Live Activity ("6 reps at 145").

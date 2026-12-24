@@ -79,8 +79,8 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("08-coach-sync")
     }
 
-    private func openWorkout() -> XCUIApplication {
-        let app = launch()
+    private func openWorkout(_ extra: [String] = []) -> XCUIApplication {
+        let app = launch(extra)
         let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         resume.tap()
@@ -232,6 +232,46 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("03-first-set")
     }
 
+    private func finishWorkout(in app: XCUIApplication) {
+        app.buttons["finishWorkout"].tap()
+        XCTAssertTrue(app.buttons["confirmFinish"].waitForExistence(timeout: 5))
+        app.buttons["confirmFinish"].tap()
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5))
+    }
+
+    func testOpensWithTodaysWorkout() {
+        let app = openWorkout(["-demoWeekday", "4"])
+        app.buttons["closeWorkout"].tap()
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["startToday"].exists, "the workout in progress comes first")
+        app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch.tap()
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForExistence(timeout: 5))
+        finishWorkout(in: app)
+
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Wed · Leg Pull")
+        Thread.sleep(forTimeInterval: 1)
+        snap("23-today")
+        app.buttons["startToday"].tap()
+        XCTAssertTrue(app.staticTexts["plan-Trap Bar Deadlift"].waitForExistence(timeout: 5))
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-1"].waitForExistence(timeout: 5))
+        finishWorkout(in: app)
+
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Wed · Leg Pull is done")
+        XCTAssertEqual(app.staticTexts["todayNext"].label, "Next on Monday: Mon · Full Upper")
+        Thread.sleep(forTimeInterval: 1)
+        snap("24-today-done")
+    }
+
+    func testDayWithNothingPlanned() {
+        let app = openWorkout(["-demoWeekday", "5"])
+        finishWorkout(in: app)
+        XCTAssertEqual(app.staticTexts["todayTitle"].label, "Nothing planned today")
+        XCTAssertFalse(app.buttons["startToday"].exists)
+        Thread.sleep(forTimeInterval: 1)
+        snap("25-nothing-planned")
+    }
+
     func testEditingASetAndLeavingANote() {
         let app = openWorkout()
         app.buttons["set-1"].tap()
@@ -271,7 +311,7 @@ final class HealthyAthleteUITests: XCTestCase {
         let hoist = identified("pick-Hoist", in: app)
         XCTAssertTrue(hoist.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
-        snap("23-machines")
+        snap("29-machines")
         hoist.tap()
         assertValue(wheel("weightWheel", in: app), "110", "the Hoist's own numbers")
         XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 110×12 @2")
@@ -287,7 +327,17 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 2 of 3", "still the same exercise")
         XCTAssertTrue(app.buttons["set-1"].label.contains("Hoist"), "got \(app.buttons["set-1"].label)")
         Thread.sleep(forTimeInterval: 1)
-        snap("24-two-machines")
+        snap("30-two-machines")
+
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-2"].waitForExistence(timeout: 5))
+        app.buttons["finishWorkout"].tap()
+        XCTAssertTrue(app.buttons["confirmFinish"].waitForExistence(timeout: 5))
+        XCTAssertTrue(identified("graph-Chest-Supported Row · Hoist", in: app).exists, "a graph per machine")
+        XCTAssertTrue(identified("graph-Chest-Supported Row · Hammer Strength", in: app).exists)
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        snap("33-recap-machines")
     }
 
     func testNamingMachinesForTheFirstTime() {
@@ -299,7 +349,7 @@ final class HealthyAthleteUITests: XCTestCase {
         add("Hammer Strength", in: app)
         let same = app.alerts.buttons["Same machine"]
         XCTAssertTrue(same.waitForExistence(timeout: 5))
-        snap("25-earlier-sets")
+        snap("31-earlier-sets")
         same.tap()
         XCTAssertTrue(machine.waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["beatTarget"].label, "Last 185×8 @1", "earlier sets came along")
@@ -311,7 +361,7 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertEqual(first.label, "First time on Hoist")
         XCTAssertTrue(app.buttons["set-1"].label.contains("Hammer Strength"), "logged sets stay on their machine")
         Thread.sleep(forTimeInterval: 1)
-        snap("26-first-time")
+        snap("32-first-time")
 
         // Renaming one to the other's name combines them.
         machine.tap()
@@ -344,11 +394,42 @@ final class HealthyAthleteUITests: XCTestCase {
         app.buttons["finishWorkout"].tap()
         let confirm = app.buttons["confirmFinish"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 new record"].exists)
         snap("15-finish")
         confirm.tap()
         XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch.exists)
         snap("16-home-idle")
+    }
+
+    func testRecapShowsRecordsAndGraphs() {
+        let app = launch(["-demo-recap"])
+        let resume = app.descendants(matching: .any).matching(identifier: "resumeWorkout").firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForExistence(timeout: 5))
+        app.buttons["finishWorkout"].tap()
+        let confirm = app.buttons["confirmFinish"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 new records"].exists)
+        XCTAssertTrue(app.staticTexts["Best and heaviest yet, was 185 × 9"].exists)
+        XCTAssertTrue(app.staticTexts["Heaviest yet, was 60 lb"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["graph-Bench Press"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 1)
+        snap("26-recap")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        snap("27-recap-scrolled")
+        XCTAssertTrue(confirm.isHittable, "finishing never needs scrolling")
+        confirm.tap()
+
+        // The same graphs stay with the workout in History.
+        XCTAssertTrue(app.navigationBars["Healthy Athlete"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["History"].tap()
+        app.staticTexts["Upper A"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["2 new records"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap("28-history-recap")
     }
 
     func testTemplateEditPersistsWhenChosen() {

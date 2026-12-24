@@ -38,6 +38,13 @@ public struct PerformanceRecord: Equatable, Sendable {
     }
 
     public var workingSets: [SetValue] { sets.filter { !$0.isWarmup } }
+
+    /// The same workout with only the sets from one machine.
+    public func on(_ machine: String?) -> PerformanceRecord {
+        var record = self
+        record.sets = Machines.sets(sets, on: machine)
+        return record
+    }
 }
 
 public enum RIR {

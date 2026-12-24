@@ -75,6 +75,19 @@ final class MachinesTests: XCTestCase {
         XCTAssertEqual(Machines.recordIndexes(today: today, prior: prior), [1], "no record on a machine you've never used")
     }
 
+    func testProgressPerMachine() throws {
+        let today = record(0, [s(140, 13, "Hammer"), s(110, 11, "Hoist")])
+        let others = [record(-3, [s(140, 12, "Hammer")]), record(-10, [s(110, 12, "Hoist")])]
+        func progress(_ machine: String) -> ExerciseProgress? {
+            ExerciseProgress(today: today.on(machine), others: others.map { $0.on(machine) })
+        }
+        XCTAssertEqual(try XCTUnwrap(progress("Hammer")).records.map(\.kind), [.bestSet])
+        let hoist = try XCTUnwrap(progress("Hoist"))
+        XCTAssertEqual(hoist.points.count, 2, "workouts on other machines aren't on the graph")
+        XCTAssertTrue(hoist.records.isEmpty)
+        XCTAssertNil(progress("Cybex"))
+    }
+
     /// A Live Activity started by the build before this one is read again after the update.
     func testOlderSetsStillDecode() throws {
         let old = #"{"weight":185,"reps":8,"isWarmup":false,"completedAt":0}"#

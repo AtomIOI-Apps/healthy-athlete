@@ -118,13 +118,8 @@ enum WorkoutActions {
     /// Last finished session's sets for this exercise on this machine, excluding the current session.
     static func lastPerformance(of exercise: Exercise?, on machine: String?,
                                 excluding session: WorkoutSession?) -> PerformanceRecord? {
-        let records = (exercise?.sessionItems ?? []).compactMap { item in
-            item.session.map {
-                PerformanceRecord(sessionID: $0.id, sessionStartedAt: $0.startedAt, sessionFinished: $0.endedAt != nil,
-                                  sets: item.orderedSets.map(\.value))
-            }
-        }
-        return History.lastPerformance(in: records, excludingSession: session?.id, machine: machine)
+        History.lastPerformance(in: (exercise?.sessionItems ?? []).compactMap { performance($0) },
+                                excludingSession: session?.id, machine: machine)
     }
 
     /// Every set of this exercise from finished sessions other than `session`.
@@ -132,6 +127,22 @@ enum WorkoutActions {
         (exercise?.sessionItems ?? [])
             .filter { $0.session?.endedAt != nil && $0.session?.id != session?.id }
             .flatMap { ($0.sets ?? []).map(\.value) }
+    }
+
+    private static func performance(_ item: SessionItem) -> PerformanceRecord? {
+        guard let session = item.session else { return nil }
+        return PerformanceRecord(sessionID: session.id, sessionStartedAt: session.startedAt,
+                                 sessionFinished: session.endedAt != nil, sets: item.orderedSets.map(\.value))
+    }
+
+    /// For the recap: one per machine used in this workout, in the order you used them.
+    /// Empty when the exercise has no working set.
+    static func progress(of item: SessionItem) -> [(machine: String?, progress: ExerciseProgress)] {
+        guard let today = performance(item) else { return [] }
+        let others = (item.exercise?.sessionItems ?? []).compactMap { performance($0) }
+        return Machines.used(in: today.workingSets).reversed().compactMap { machine in
+            ExerciseProgress(today: today.on(machine), others: others.map { $0.on(machine) }).map { (machine, $0) }
+        }
     }
 
     // MARK: Machines

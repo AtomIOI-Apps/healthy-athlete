@@ -11,11 +11,7 @@ public enum History {
     ) -> PerformanceRecord? {
         records
             .filter { $0.sessionFinished && $0.sessionID != current }
-            .map { record in
-                var record = record
-                record.sets = Machines.sets(record.sets, on: machine)
-                return record
-            }
+            .map { $0.on(machine) }
             .filter { !$0.workingSets.isEmpty }
             .max { $0.sessionStartedAt < $1.sessionStartedAt }
     }
