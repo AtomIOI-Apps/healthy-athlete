@@ -56,6 +56,7 @@ struct ExerciseCard<MenuContent: View>: View {
     let session: WorkoutSession
     let onFold: () -> Void
     let onEditSet: (LoggedSet) -> Void
+    let onEditUpcoming: (UpcomingSet) -> Void
     let onNote: (Exercise) -> Void
     let onUseTarget: () -> Void
     let onMachine: () -> Void
@@ -257,11 +258,8 @@ struct ExerciseCard<MenuContent: View>: View {
                 .accessibilityIdentifier(position.map { "set-\($0 + 1)" } ?? "set-warmup")
             }
             if working.count < item.targetSets {
-                ForEach(working.count..<item.targetSets, id: \.self) { index in
-                    PlannedSetRow(number: index + 1, isNext: index == working.count,
-                                  lastTime: lastTimes[index])
-                        .id(index == working.count ? nextSetID : "set-\(index)")
-                }
+                UpcomingRows(item: item, lastTimes: lastTimes, suggest: WorkoutActions.suggester(for: item),
+                             scrollID: nextSetID, onEdit: onEditUpcoming)
             }
         }
     }
@@ -356,17 +354,94 @@ struct SetRow: View {
     }
 }
 
+/// A planned set after the next one, opened to change its numbers ahead of time.
+struct UpcomingSet: Identifiable {
+    let item: SessionItem
+    /// Position among the working sets, 0 = the first.
+    let index: Int
+    let numbers: SetNumbers
+    /// You picked the numbers yourself.
+    let isPicked: Bool
+    let lastTime: SetValue?
+
+    var id: String { "\(item.id)-\(index)" }
+}
+
+/// The planned sets still to do. A view of its own, so spinning a wheel, which can change the
+/// sets after it, only redraws these rows.
+private struct UpcomingRows: View {
+    let item: SessionItem
+    /// By position among the working sets, each from the machine it's on.
+    let lastTimes: [SetValue?]
+    let suggest: ([SetValue]) -> SetSuggestion
+    /// Marks the row the card scrolls to.
+    let scrollID: String
+    let onEdit: (UpcomingSet) -> Void
+
+    @Environment(LiveWorkout.self) private var live
+
+    var body: some View {
+        let next = item.workingSetCount
+        let picked = item.pickedSets
+        let draft = live.draft
+        let isCurrent = draft.itemID == item.id && draft.loggedSets == item.sets?.count && !draft.isWarmup
+        let numbers = UpcomingSets.numbers(today: item.orderedSets.map(\.value), targetSets: item.targetSets,
+                                           machine: item.machine, picked: picked, current: isCurrent ? draft.numbers : nil, suggest: suggest)
+        // The set after the next one, so there's always one in view to change.
+        let scrollOffset = min(1, numbers.count - 1)
+        ForEach(Array(numbers.enumerated()), id: \.offset) { offset, numbers in
+            let index = next + offset
+            let lastTime = index < lastTimes.count ? lastTimes[index] : nil
+            if offset == 0 {
+                PlannedSetRow(number: index + 1, numbers: nil, isPicked: false, lastTime: lastTime)
+                    .id(scrollOffset == 0 ? scrollID : "set-\(index)")
+            } else {
+                Button {
+                    Haptics.tap()
+                    onEdit(UpcomingSet(item: item, index: index, numbers: numbers, isPicked: picked[index] != nil,
+                                       lastTime: lastTime))
+                } label: {
+                    PlannedSetRow(number: index + 1, numbers: numbers, isPicked: picked[index] != nil, lastTime: lastTime)
+                }
+                .buttonStyle(PressableStyle())
+                .id(offset == scrollOffset ? scrollID : "set-\(index)")
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Changes this set ahead of time")
+                .accessibilityIdentifier("upcoming-\(index + 1)")
+            }
+        }
+    }
+}
+
 private struct PlannedSetRow: View {
     let number: Int
-    let isNext: Bool
+    /// nil = the next set, whose numbers are on the wheels.
+    let numbers: SetNumbers?
+    let isPicked: Bool
     let lastTime: SetValue?
 
     var body: some View {
         HStack(spacing: 12) {
-            SetBadge(number: number, tint: isNext ? Theme.accent : .secondary.opacity(0.6), filled: false)
-            Text(isNext ? "Up next" : "–")
-                .font(.system(.subheadline, weight: .semibold))
-                .foregroundStyle(isNext ? Theme.accent : .secondary)
+            SetBadge(number: number, tint: numbers == nil ? Theme.accent : .secondary.opacity(0.6), filled: false)
+            if let numbers {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(Format.load(numbers.weight)) × \(numbers.reps)")
+                        .font(.number(.title3))
+                        .foregroundStyle(isPicked ? .primary : .secondary)
+                        .contentTransition(.numericText())
+                    Text("@\(RIR.label(numbers.rir))")
+                        .font(.number(.subheadline, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "pencil")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(isPicked ? Theme.accent : .secondary)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                Text("Up next")
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
             Spacer(minLength: 8)
             if let lastTime {
                 Text(Format.set(lastTime))
@@ -374,6 +449,8 @@ private struct PlannedSetRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .lineLimit(1)
         .frame(minHeight: 38)
+        .contentShape(Rectangle())
     }
 }

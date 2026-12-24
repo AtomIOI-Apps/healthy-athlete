@@ -106,13 +106,30 @@ enum WorkoutActions {
 
     /// The numbers to start from for the exercise's next working set on its machine.
     static func suggestion(for item: SessionItem) -> SetSuggestion {
-        Machines.suggestion(
-            on: item.machine,
-            today: item.orderedSets.map(\.value),
-            lastTime: lastPerformance(of: item.exercise, on: item.machine, excluding: item.session)?.sets ?? [],
-            elsewhere: priorSets(of: item.exercise, excluding: item.session),
-            targetRepMin: item.repMin,
-            target: item.target)
+        suggester(for: item)(item.orderedSets.map(\.value))
+    }
+
+    /// Suggests the set after the given ones. Looks up the history once, so it's cheap to call again.
+    static func suggester(for item: SessionItem) -> ([SetValue]) -> SetSuggestion {
+        let machine = item.machine, repMin = item.repMin, target = item.target
+        let lastTime = lastPerformance(of: item.exercise, on: machine, excluding: item.session)?.sets ?? []
+        let elsewhere = priorSets(of: item.exercise, excluding: item.session)
+        return { today in
+            Machines.suggestion(on: machine, today: today, lastTime: lastTime, elsewhere: elsewhere,
+                                targetRepMin: repMin, target: target)
+        }
+    }
+
+    /// What the wheels start at for the exercise's next working set: the numbers you picked
+    /// ahead of time, else the suggested ones.
+    static func startingNumbers(for item: SessionItem) -> SetSuggestion {
+        item.pickedSets[item.workingSetCount]?.suggestion ?? suggestion(for: item)
+    }
+
+    /// Keeps numbers for a set you haven't got to yet; nil goes back to the suggested ones.
+    static func pick(_ numbers: SetNumbers?, forSetAt index: Int, of item: SessionItem, in context: ModelContext) {
+        item.pickedSets[index] = numbers
+        try? context.save()
     }
 
     /// Last finished session's sets for this exercise on this machine, excluding the current session.
@@ -159,9 +176,11 @@ enum WorkoutActions {
         return used.contains { Machines.same($0, item.machine) } ? used : [item.machine] + used
     }
 
-    /// The next sets go on `machine`. Sets already logged stay on theirs.
+    /// The next sets go on `machine`. Sets already logged stay on theirs; numbers you picked ahead
+    /// were for the old machine, so they go.
     static func setMachine(_ machine: String?, on item: SessionItem, in context: ModelContext) {
         item.machine = machine
+        item.pickedSets = [:]
         try? context.save()
     }
 
@@ -223,7 +242,9 @@ enum WorkoutActions {
                     item.exercise = ex
                     item.exerciseName = ex.name
                     item.machine = lastMachine(for: ex, excluding: session)
-                    item.clearTarget()  // the coach's target was for the old exercise
+                    // The coach's target and the numbers you picked were for the old exercise.
+                    item.clearTarget()
+                    item.pickedSets = [:]
                 }
             } else {
                 let item = SessionItem(position: index, exercise: exercise(p.exerciseID, context),

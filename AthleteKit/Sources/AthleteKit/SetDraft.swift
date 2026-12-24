@@ -26,6 +26,8 @@ public struct SetDraft: Codable, Hashable, Sendable {
         reference = suggestion.weight.map { SetValue(weight: $0, reps: suggestion.reps, rir: suggestion.rir) }
     }
 
+    public var numbers: SetNumbers { SetNumbers(weight: weight, reps: reps, rir: rir) }
+
     /// Fills in the numbers for the next set. Does nothing while they're still for the same set,
     /// so what you picked stays, whichever screen asks.
     public mutating func follow(itemID: UUID, loggedSets: Int, suggestion: () -> SetSuggestion) {

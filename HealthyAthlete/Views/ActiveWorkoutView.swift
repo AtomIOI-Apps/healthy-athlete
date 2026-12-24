@@ -20,6 +20,7 @@ struct ActiveWorkoutView: View {
     @State private var targetsItem: SessionItem?
     @State private var notesExercise: Exercise?
     @State private var editingSet: LoggedSet?
+    @State private var editingUpcoming: UpcomingSet?
     @State private var showAddExercise = false
     @State private var showFinish = false
     @State private var isResting = true
@@ -131,6 +132,7 @@ struct ActiveWorkoutView: View {
             .sheet(item: $editingSet) { set in
                 EditSetView(set: set)
             }
+            .sheet(item: $editingUpcoming) { UpcomingSetSheet(set: $0) }
         }
     }
 
@@ -146,6 +148,7 @@ struct ActiveWorkoutView: View {
                     session: session,
                     onFold: toggleOverview,
                     onEditSet: { editingSet = $0 },
+                    onEditUpcoming: { editingUpcoming = $0 },
                     onNote: { noteExercise = $0 },
                     onUseTarget: { live.draft.use(item.target) },
                     onMachine: { machineItem = item },
@@ -317,10 +320,15 @@ struct ActiveWorkoutView: View {
     }
 
     private func apply(_ pending: PendingEdit, _ scope: EditScope) {
+        let drafted = items.first { $0.id == live.draft.itemID }?.exercise?.id
         withAnimation(Theme.spring) {
             for edit in pending.edits {
                 WorkoutActions.apply(edit, scope: scope, to: session, in: context)
             }
+        }
+        // After a swap the wheels still have the old exercise's numbers.
+        if let item = items.first(where: { $0.id == live.draft.itemID }), item.exercise?.id != drafted {
+            live.resetDraft(for: item)
         }
         pendingEdit = nil
         WorkoutActions.refreshRestNotification(for: session, focus: activeItem)

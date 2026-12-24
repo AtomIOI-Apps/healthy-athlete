@@ -144,6 +144,58 @@ final class HealthyAthleteUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["composerSet"].label, "Extra set")
     }
 
+    func testChangingALaterSetAheadOfTime() {
+        let app = openWorkout()
+        let later = app.buttons["upcoming-3"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        XCTAssertTrue(later.label.contains("185 × 8"), "got \(later.label)")
+        XCTAssertLessThan(later.frame.maxY, app.buttons["restSkip"].frame.minY, "in view, even below the coach's note")
+        later.tap()
+
+        // The logger behind the sheet has wheels with the same names.
+        let sheet = app.descendants(matching: .any).matching(identifier: "upcomingSheet").firstMatch
+        XCTAssertTrue(app.buttons["saveUpcoming"].waitForExistence(timeout: 5))
+        let weight = sheet.descendants(matching: .any).matching(identifier: "weightWheel").firstMatch
+        let reps = sheet.descendants(matching: .any).matching(identifier: "repsWheel").firstMatch
+        stepUp(weight)
+        assertValue(weight, "190")
+        assertValue(reps, "7", "heavier means fewer reps here too")
+        stepUp(reps)
+        assertValue(reps, "8")
+        snap("29-later-set")
+        app.buttons["saveUpcoming"].tap()
+        XCTAssertTrue(app.buttons["saveUpcoming"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(later.label.contains("190 × 8"), "got \(later.label)")
+        assertValue(wheel("weightWheel", in: app), "185", "the next set keeps its own numbers")
+        snap("30-later-set-saved")
+
+        app.buttons["logSet"].tap()
+        XCTAssertTrue(app.buttons["set-2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["set-2"].label.contains("185 × 8"), "got \(app.buttons["set-2"].label)")
+        XCTAssertEqual(app.staticTexts["composerSet"].label, "Set 3 of 3")
+        assertValue(wheel("weightWheel", in: app), "190", "waiting on the wheels")
+        assertValue(wheel("repsWheel", in: app), "8")
+    }
+
+    func testNumbersStayWhenYouOpenAnotherExercise() {
+        let app = openWorkout()
+        let weight = wheel("weightWheel", in: app)
+        stepUp(weight)
+        assertValue(weight, "190")
+        XCTAssertTrue(app.buttons["upcoming-3"].label.contains("190"), "later sets follow until you pick them")
+
+        app.buttons["showWorkout"].tap()
+        XCTAssertTrue(app.buttons["open-Lateral Raise"].waitForExistence(timeout: 5))
+        app.buttons["open-Lateral Raise"].tap()
+        XCTAssertTrue(app.staticTexts["plan-Lateral Raise"].waitForExistence(timeout: 5))
+        assertValue(weight, "20")
+        app.buttons["showWorkout"].tap()
+        XCTAssertTrue(app.buttons["open-Bench Press"].waitForExistence(timeout: 5))
+        app.buttons["open-Bench Press"].tap()
+        XCTAssertTrue(app.staticTexts["plan-Bench Press"].waitForExistence(timeout: 5))
+        assertValue(weight, "190", "what you set on the wheels is still there")
+    }
+
     func testChangingTheWeightSuggestsReps() {
         let app = openWorkout()
         let weight = wheel("weightWheel", in: app)
