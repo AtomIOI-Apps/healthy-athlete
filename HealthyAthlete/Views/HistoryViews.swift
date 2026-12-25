@@ -16,6 +16,10 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !sessions.isEmpty {
+                    Section { MuscleCard() }
+                        .listRowBackground(Theme.card)
+                }
                 ForEach(months) { month in
                     Section {
                         ForEach(month.sessions) { session in

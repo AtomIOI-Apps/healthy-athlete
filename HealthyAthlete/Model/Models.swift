@@ -22,6 +22,8 @@ final class Exercise {
     var barWeight: Double?
     /// 2 = both ends of a bar, 1 = one stack; nil = go by the name.
     var plateSides: Int?
+    /// Your own pick of what it trains; nil = go by the name. See `muscles`.
+    var musclesData: Data?
     var createdAt: Date = Date()
 
     @Relationship(deleteRule: .nullify, inverse: \TemplateItem.exercise)
@@ -196,6 +198,12 @@ final class LoggedSet {
 }
 
 extension Exercise {
+    /// What it trains: your pick, else what the name says. Nil when neither tells.
+    var muscles: MuscleMap? {
+        get { musclesData.flatMap { try? JSONDecoder().decode(MuscleMap.self, from: $0) } ?? MuscleMap.guess(from: name) }
+        set { musclesData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
     /// How it's loaded with plates; nil when it isn't.
     var plateSetup: PlateSetup? {
         usesPlates ?? (PlateSetup.guess(from: name) != nil) ? plateDefaults : nil

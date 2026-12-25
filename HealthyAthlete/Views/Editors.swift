@@ -331,6 +331,12 @@ struct ExerciseDetailView: View {
             Section("Plates") {
                 PlateSettings(exercise: exercise)
             }
+            Section {
+                NavigationLink { MusclePicker(exercise: exercise) } label: {
+                    LabeledContent("Muscles", value: exercise.muscles.map(MusclePicker.summary) ?? "Not set")
+                }
+                .accessibilityIdentifier("muscles")
+            }
             Section("History") {
                 if history.isEmpty {
                     Text("No finished workouts with this exercise yet.").foregroundStyle(.secondary)
