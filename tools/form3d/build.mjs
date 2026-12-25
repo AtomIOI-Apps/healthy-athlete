@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { Rig, BONES, locals } from './rig.mjs';
 import { makeMoves } from './moves.mjs';
 import { load } from './body.mjs';
-import { add, sub, mul, quat, len } from './math.mjs';
+import { framing } from './frame.mjs';
+import { sub, quat, len } from './math.mjs';
 
 const out = new URL('../../HealthyAthlete/Form3D/', import.meta.url); fs.mkdirSync(out, { recursive: true });
 const body = load(), rig = new Rig(body.joints, body.palm), r = (v, d = 4) => +v.toFixed(d);
@@ -16,7 +17,7 @@ const turn = q => Buffer.from(new Int16Array(q.map(v => Math.round(v * 32767))).
 const near = (a, b) => dotq(a, b) < 0 ? b.map(v => -v) : b, dotq = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 let bad = 0;
 const forms = makeMoves(rig).map(m => {
-  const frames = Array.from({ length: FRAMES }, (_, i) => m.pose(i / (FRAMES - 1))), solved = frames.map(f => rig.solve(f.spec)), pts = solved.flatMap(s => Object.values(s.P));
+  const frames = Array.from({ length: FRAMES }, (_, i) => m.pose(i / (FRAMES - 1))), solved = frames.map(f => rig.solve(f.spec));
   solved.forEach((s, i) => s.slip.forEach(t => { if (parseFloat(t.split(' ')[1]) > 1.5) { bad++; console.warn(m.id, i, t); } }));
   const turns = solved.map(locals); for (let i = 1; i < FRAMES; i++) turns[i] = turns[i].map((q, b) => near(turns[i - 1][b], q));
   const motion = push(Buffer.concat(solved.map((s, i) => Buffer.concat([floats(s.P.pelvis), ...turns[i].map(turn)]))));
@@ -28,9 +29,9 @@ const forms = makeMoves(rig).map(m => {
     return still ? { ...base, at: q.p.map(v => r(v)), turn: qs[0].map(v => r(v, 5)), ...(q.s ? { stretch: r(q.s) } : {}) }
       : { ...base, track: push(Buffer.concat(all.map((a, i) => Buffer.concat([floats([...a.p, a.s ?? 1]), turn(qs[i])])))) };
   });
-  const lo = [0, 1, 2].map(i => Math.min(...pts.map(p => p[i]))), hi = [0, 1, 2].map(i => Math.max(...pts.map(p => p[i])));
+  const { center, size } = framing(body, m, frames, solved);
   return { id: m.id, title: m.title, main: m.on, helping: m.also ?? [], cues: m.cues, avoid: m.avoid, yaw: m.yaw, lift: !!m.lift, start: m.start ?? 0, style: m.hold ? 'hold' : m.even ? 'even' : m.fast ? 'fast' : 'rep',
-    center: mul(add(lo, hi), 0.5).map(v => r(v, 3)), size: r(Math.max(...sub(hi, lo)) + 0.3, 3), motion, props };
+    center: center.map(v => r(v, 3)), size: r(size, 3), motion, props };
 });
 fs.writeFileSync(new URL('Forms.json', out), '{"frames":' + FRAMES + ',"forms":[\n' + forms.map(f => JSON.stringify(f)).join(',\n') + '\n]}\n');
 fs.writeFileSync(new URL('Forms.bin', out), Buffer.concat(numbers));

@@ -8,11 +8,11 @@ export class Canvas {
     for (let i = 0; i < w * h; i++) this.rgb.set(bg, i * 3);
   }
   /** tris: [{v:[a,b,c], n?:[na,nb,nc], c:[r,g,b] or three of them}] drawn into a rectangle, seen from yaw/pitch. */
-  draw(tris, { x, y, w, h, yaw = 35, pitch = 12, center = [0, 0.9, 0], span = 2.2 }) {
+  draw(tris, { x, y, w, h, yaw = 35, pitch = 12, center = [0, 0.9, 0], span = 2.2, eye = 1e6 }) {
     const depth = new Float32Array(w * h).fill(-1e9), view = mm(rx(pitch), ry(-yaw)), scale = h / span;
     const light = norm([-0.35, 0.75, 0.6]), rim = norm([0.8, 0.3, -0.5]);
     for (const t of tris) {
-      const p = t.v.map(v => { const q = app(view, sub(v, center)); return [w / 2 + q[0] * scale, h / 2 - q[1] * scale, q[2]]; });
+      const p = t.v.map(v => { const q = app(view, sub(v, center)), near = scale * eye / (eye - q[2]); return [w / 2 + q[0] * near, h / 2 - q[1] * near, q[2]]; });
       const area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
       if (Math.abs(area) < 1e-6) continue;
       const flat = norm(cross(sub(t.v[1], t.v[0]), sub(t.v[2], t.v[0])));
