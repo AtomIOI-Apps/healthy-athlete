@@ -59,7 +59,7 @@ export function makeMoves(rig) {
     return pin(spec, 'thorax', spot, [null, null, mid]);
   };
   const squat = o => u => {
-    const front = o.front, spot = o.spot ?? (front ? [0, 1.425, 0.105] : [0, 1.455, -0.115]);
+    const front = o.front, spot = o.spot ?? (front ? [0, 1.47, 0.112] : [0, 1.455, -0.115]);
     const spec = squatBody(u, { ...o, spot });
     const c = at(spec, 'thorax', spot), g = add(c, [front ? 0.23 : 0.36, 0, 0]);
     spec.arm = front ? { ...gripArm(add(g, [0, 0.015, 0]), IN, [0.25, 0.25, 1], { dir: [0, 0.75, -0.6], curl: 0.75 }) } : gripArm(g, IN, [0.35, -1, -0.45]);
@@ -177,9 +177,9 @@ export function makeMoves(rig) {
     return { spec, props: [...seat(0.47), box([0, 0.05, 0.54], [0.5, 0.1, 0.18]), rod(p, OUT, 0.05, 0.42, 'pad'), rod([0, p[1] + 0.13, p[2] + 0.1], OUT, 0.015, 0.4), link(p, [0, p[1] + 0.13, p[2] + 0.1], 0.018), link(p, [0, p[1] - 0.06, 0.85], 0.02), post(0, 0.85, 0.45), ...both(s => rod([s * 0.13, p[1] - 0.03, 0.72], OUT, 0.12, 0.05, 'plate'))] };
   };
   const thrust = ({ bar = true, bench = true }) => u => {
-    const pivotY = bench ? 0.5 : 0.13, z0 = -0.42, hipY = lerp(bench ? 0.24 : 0.13, bench ? 0.52 : 0.42, u), L = len(sub(rest.thorax, rest.pelvis)) + 0.1;
+    const pivotY = bench ? 0.5 : 0.13, z0 = -0.42, hipY = lerp(bench ? 0.24 : 0.13, bench ? 0.52 : 0.33, u), L = len(sub(rest.thorax, rest.pelvis)) + 0.1;
     const phi = Math.asin((pivotY - hipY) / L) * 180 / Math.PI, d = [0, sin(phi), -cos(phi)], hip = sub([0, pivotY, z0], mul(d, L));
-    const spec = { pelvis: { p: hip, pitch: -(90 - phi) }, lumbar: 0, thorax: bench ? lerp(4, 0, u) : 6, neck: bench ? lerp(20, 42, u) : -phi * 0.6 + 6, leg: { ankle: [0.16, A, bench ? 0.36 : 0.27], yaw: 12, knee: [0.3, 1, 0.5] } };
+    const spec = { pelvis: { p: hip, pitch: -(90 - phi) }, lumbar: 0, thorax: bench ? lerp(4, 0, u) : 6, neck: bench ? lerp(20, 42, u) : -phi + 2, leg: { ankle: [0.16, A, bench ? 0.36 : 0.27], yaw: 12, knee: [0.3, 1, 0.5] } };
     const c = at(spec, 'pelvis', [0, 0.95, 0.165]);
     if (bar) spec.arm = gripArm(add(c, [0.34, 0, 0]), IN, [0.6, 0.6, -0.6]); else spec.arm = { point: [0.3, 0.05, shoulder(spec)[2] + 0.46], dir: FWD, palm: DOWN, elbow: [1, 0, 0] };
     return { spec, props: [...(bench ? [box([0, 0.37, -0.55], [1.0, 0.09, 0.3], 'pad'), ...both(s => post(s * 0.35, -0.55, 0.33))] : []), ...(bar ? [...barbell(c), rod(c, OUT, 0.045, 0.4, 'pad')] : [])] };
@@ -219,13 +219,13 @@ export function makeMoves(rig) {
     const g = add(sh, [r * sin(a) - 0.04 * cos(a), -0.02, r * cos(a)]);
     spec.arm = gripArm(g, UP, reverse ? [0.8, 0.1, -0.6] : [0.8, -0.1, -1]);
     return { spec, props: [...seat(SEAT, reverse ? null : 2), ...(reverse ? [pad([0, 0.7, 0.17], [0, 1.2, 0.2], 0.24), post(0, 0.24, 0.9)] : []), ...both(s => { const m = s === 1 ? v => v : mir; return [handle(m(g), UP, 0.16), link(m(add(g, [0, 0.1, 0])), m([0.16, sh[1] + 0.5, sh[2]]), 0.018)]; }),
-      box([0, sh[1] + 0.52, sh[2] - 0.02], [0.5, 0.06, 0.12]), box([0, 0.85, -0.42], [0.5, 1.7, 0.1])] };
+      box([0, sh[1] + 0.52, (sh[2] + (reverse ? 0.62 : -0.42)) / 2], [0.5, 0.06, reverse ? 0.7 : 0.5]), box([0, 0.8, reverse ? 0.62 : -0.42], [0.5, 1.6, 0.1])] };
   };
   const machinePress = ({ up, x = 0.36 }) => u => {
     const spec = seated({ lean: up ? -4 : -6, neck: 2 }), sh = shoulder(spec);
     const a = up ? add(sh, [x - sh[0], 0.04, 0.10]) : add(sh, [x - sh[0], -0.11, 0.17]), b = up ? add(sh, [x - 0.08 - sh[0], REACH * 0.96, 0.05]) : add(sh, [x - 0.06 - sh[0], -0.09, REACH * 0.96]);
     const g = mix(a, b, u); spec.arm = gripArm(g, IN, up ? [0.9, -1, 0.35] : [0.9, -0.55, -0.6]);
-    return { spec, props: [...seat(SEAT, 4), box([0, 0.9, -0.44], [0.55, 1.8, 0.1]), ...both(s => { const m = s === 1 ? v => v : mir; return [handle(m(g), OUT, 0.18), link(m(add(g, [0.1, 0, 0])), m(up ? [0.44, sh[1] + 0.2, -0.42] : [0.44, 1.55, -0.36]), 0.02)]; })] };
+    return { spec, props: [...seat(SEAT, 4), box([0, 0.9, -0.44], [0.55, 1.8, 0.1]), ...both(s => { const m = s === 1 ? v => v : mir; return [handle(m(g), OUT, 0.18), link(m(add(g, [0.1, 0, 0])), m(up ? [0.44, sh[1] + 0.2, -0.42] : [0.44, 0.62, -0.36]), 0.02)]; })] };
   };
   const overhead = ({ db, sit }) => u => {
     const spec = sit ? seated({ lean: -5, neck: 0 }) : standing({ lean: -2, leg: feet(0.16, 0, 10) }), sh = shoulder(spec);
@@ -284,7 +284,7 @@ export function makeMoves(rig) {
     const spec = machine ? seated({ lean: 6, neck: -2, leg: feet(0.24, 0.36, 15, [0.5, 1, 0.6]) }) : { pelvis: { p: [0, 0.76, -0.24], pitch: lean }, lumbar: 0, thorax: -3, neck: -14, leg: { ...tiptoe([0.2, 0.025, -0.72], 40), knee: [0.2, -0.4, 1] } };
     const sh = shoulder(spec), a = machine ? add(sh, [x - sh[0], -0.08, REACH * 0.965]) : add(sh, [0.02, -REACH * 0.985, 0.02]), b = machine ? add(sh, [x + 0.02 - sh[0], -0.22, 0.1]) : add(sh, [0.09, -0.22, -0.2]), g = mix(a, b, u);
     const th = machine ? UP : thumb; spec.arm = gripArm(g, th, machine ? [0.45, -0.35, -1] : [0.4, 1, -0.7], { forward: lerp(10, -12, u) });
-    if (machine) return { spec, props: [...seat(SEAT), pad([0, 0.75, 0.165], [0, 1.22, 0.215], 0.26), link([0, 0.95, 0.27], [0, 0.95, 0.8], 0.025), box([0, 0.8, 0.86], [0.5, 1.6, 0.1]), ...both(s => { const m = s === 1 ? v => v : mir; return [handle(m(g), UP, 0.16), link(m(add(g, [0, 0.09, 0])), m([0.34, 1.5, 0.82]), 0.018)]; })] };
+    if (machine) return { spec, props: [...seat(SEAT), pad([0, 0.72, 0.175], [0, 1.13, 0.215], 0.26), link([0, 0.95, 0.27], [0, 0.95, 0.8], 0.025), box([0, 0.8, 0.86], [0.5, 1.6, 0.1]), ...both(s => { const m = s === 1 ? v => v : mir; return [handle(m(g), UP, 0.16), link(m(add(g, [0, 0.09, 0])), m([0.34, 1.5, 0.82]), 0.018)]; })] };
     const p = q => at(spec, 'thorax', [0, q, 0.15]), hi = p(1.46), lo = p(0.92);
     return { spec, props: [pad(lo, hi, 0.28), link([0, 0.05, 0.36], mix(lo, hi, 0.75), 0.03), post(0, lo[2] + 0.02, lo[1] - 0.05), link([0, 0.04, lo[2]], [0, 0.04, 0.4], 0.025), box([0, 0.02, 0.4], [0.45, 0.04, 0.05]), box([0, 0.02, lo[2]], [0.45, 0.04, 0.05]), ...both(s => dumbbell(s === 1 ? g : mir(g), th))] };
   };
@@ -292,7 +292,7 @@ export function makeMoves(rig) {
     const spec = { ...seated({ seat: 0.34, lean: lerp(10, -4, u), neck: 0 }) }; spec.leg = { ankle: [0.13, 0.36, 0.72], pitch: -22, knee: [0.25, 1, 0] };
     const sh = shoulder(spec), a = [0.055, sh[1] - 0.2, sh[2] + REACH * 0.92], b = [0.06, sh[1] - 0.32, sh[2] + 0.2], g = mix(a, b, u);
     spec.arm = gripArm(g, UP, [0.3, -0.45, -1], { forward: lerp(12, -12, u) });
-    return { spec, props: [pad([0, 0.34, -0.3], [0, 0.34, 0.35], 0.32), post(0, -0.15, 0.27), post(0, 0.25, 0.27), box([0, 0.36, 0.88], [0.5, 0.32, 0.03], 'dark', rx(-22)), ...tower(0, 1.12, 1.6), cable([0, 0.72, 1.06], [0, g[1], g[2] + 0.09]), ...both(s => [handle([s * g[0], g[1], g[2]], UP, 0.13), link([s * g[0], g[1] + 0.05, g[2]], [0, g[1], g[2] + 0.09], 0.008, 'steel'), link([s * g[0], g[1] - 0.05, g[2]], [0, g[1], g[2] + 0.09], 0.008, 'steel')])] };
+    return { spec, props: [pad([0, 0.34, -0.3], [0, 0.34, 0.35], 0.32), post(0, -0.15, 0.27), post(0, 0.25, 0.27), box([0, 0.33, 0.95], [0.5, 0.32, 0.03], 'dark', rx(-22)), ...tower(0, 1.12, 1.6), cable([0, 0.72, 1.06], [0, g[1], g[2] + 0.09]), ...both(s => [handle([s * g[0], g[1], g[2]], UP, 0.13), link([s * g[0], g[1] + 0.05, g[2]], [0, g[1], g[2] + 0.09], 0.008, 'steel'), link([s * g[0], g[1] - 0.05, g[2]], [0, g[1], g[2] + 0.09], 0.008, 'steel')])] };
   };
   const oneArmRow = u => {
     const h = 0.43, spec = { pelvis: { p: [0.02, 0.82, -0.2], pitch: 74 }, lumbar: 0, thorax: 0, neck: -22, twist: 0 };
@@ -321,7 +321,7 @@ export function makeMoves(rig) {
     const g = side ? add(sh, [r * sin(a), -r * cos(a), 0.1 * sin(a) + 0.04]) : add(sh, [0.02, -r * cos(a), r * sin(a) + 0.03 * cos(a)]), th = side ? norm([0, -0.12 * u, 1]) : IN;
     spec.arm = gripArm(g, th, side ? [0.1, -0.2, -1] : [1, -0.2, -0.2]);
     if (cables) {
-      spec.arms = { L: spec.arm, R: { point: [-0.13, 1.0, 0.03], dir: [0.4, -1, 0.3], palm: [1, 0.3, -0.4], elbow: [-1, 0, -0.6] } }; delete spec.arm;
+      spec.arms = { L: spec.arm, R: { point: [-0.33, 0.93, 0.03], dir: [-0.05, -1, 0.1], palm: [1, 0, 0], elbow: [-0.3, 0, -1] } }; delete spec.arm;
       return { spec, props: [...tower(-0.7, 0.12, 2.0), pulley([-0.62, 0.2, 0.12]), cable([-0.62, 0.2, 0.12], g), handle(g, th)] };
     }
     return { spec, props: both(s => dumbbell(s === 1 ? g : mir(g), s === 1 ? th : mir(th))) };
@@ -332,8 +332,8 @@ export function makeMoves(rig) {
     spec.arm = gripArm(g, FWD, [0.4, 1, -0.4]); return { spec, props: both(s => dumbbell(s === 1 ? g : mir(g), FWD)) };
   };
   const upright = u => {
-    const spec = standing(), sh = shoulder(spec), g = mix([0.2, sh[1] - REACH * 0.98, sh[2] + 0.13], [0.24, sh[1] - 0.1, sh[2] + 0.17], u);
-    spec.arm = gripArm(g, IN, [1, lerp(0.1, 0.75, u), 0.1], { dir: [0, -1, 0.1] }); return { spec, props: barbell([0, g[1], g[2]], { plate: 0.16 }) };
+    const spec = standing(), sh = shoulder(spec), g = mix([0.2, sh[1] - REACH * 0.98, sh[2] + 0.13], [0.24, sh[1] - 0.2, sh[2] + 0.17], u);
+    spec.arm = gripArm(g, IN, [1, lerp(0.1, 0.42, u), 0.1], { dir: [0, -1, 0.1] }); return { spec, props: barbell([0, g[1], g[2]], { plate: 0.16 }) };
   };
   const shrug = ({ bar }) => u => {
     const spec = standing(), sh = shoulder(spec), lift = lerp(0, 0.07, u), g = bar ? [0.26, sh[1] - REACH * 0.985 + lift, sh[2] + 0.13] : add(sh, [0.08, -REACH * 0.985 + lift, 0.02]);
@@ -379,7 +379,7 @@ export function makeMoves(rig) {
   // ---------- Core ----------
   const floorBody = (o = {}) => ({ pelvis: { p: [0, DEEP - 0.005, 0], pitch: -90 }, lumbar: 0, thorax: 0, neck: 0, leg: { ankle: [0.13, A, 0.5], yaw: 5, knee: [0.1, 1, 0.2] }, ...o });
   const crunch = u => {
-    const spec = floorBody({ lumbar: lerp(0, 16, u), thorax: lerp(0, 26, u), neck: lerp(4, 18, u) }), h = at(spec, 'head', add(rest.head, [0.1, 0.05, 0.0])), { R } = rig.solve({ ...spec, arm: idle });
+    const spec = floorBody({ lumbar: lerp(0, 10, u), thorax: lerp(0, 24, u), neck: lerp(4, 14, u) }), h = at(spec, 'head', add(rest.head, [0.1, 0.05, 0.0])), { R } = rig.solve({ ...spec, arm: idle });
     spec.arm = { point: h, dir: app(R.head, [-0.7, 0.4, -0.5]), palm: app(R.head, [-0.8, 0, 0.3]), elbow: app(R.thorax, [1, 0.35, 0.15]), curl: 0.2 }; return { spec, props: [] };
   };
   const plank = u => {
@@ -388,7 +388,7 @@ export function makeMoves(rig) {
     spec.arm = { point: [0.13, 0.05, sh[2] + rig.foreArm * 0.98], dir: FWD, palm: DOWN, elbow: [0.05, -1, -0.6] }; return { spec, props: [] };
   };
   const cableCrunch = u => {
-    const pit = lerp(16, 44, u), spec = { pelvis: { p: [0, 0, 0], pitch: pit }, lumbar: lerp(0, 34, u), thorax: lerp(4, 36, u), neck: lerp(8, 20, u) };
+    const pit = lerp(12, 34, u), spec = { pelvis: { p: [0, 0, 0], pitch: pit }, lumbar: lerp(0, 30, u), thorax: lerp(2, 30, u), neck: lerp(6, 16, u) };
     spec.pelvis.p = [0, 0.05 + rig.thigh * cos(8) + rig.hipDrop, -rig.thigh * sin(lerp(2, 14, u))];
     spec.leg = { ankle: [0.12, 0.075, -0.02 - rig.shin * 0.99], pitch: 92, knee: [0, -0.2, 1] };
     const { R } = rig.solve({ ...spec, arm: idle }), g = at(spec, 'head', add(rest.head, [0.1, 0.08, 0.11])); spec.arm = gripArm(g, app(R.head, [0, 1, 0]), app(R.thorax, [0.5, -0.4, 1]));
@@ -430,8 +430,8 @@ export function makeMoves(rig) {
     M('bench-press', 'Bench press', press({ down: [0.17, 0.09] }), { on: ['chest'], also: ['frontDelts', 'triceps'], yaw: 50, cues: ['Pull your shoulder blades back and down, and keep them there', 'Lower the bar to your lower chest, elbows about 45–60° from your sides', 'Drive your feet into the floor and press up and slightly back'], avoid: 'Bouncing the bar off your chest or flaring your elbows straight out' }),
     M('close-grip-bench', 'Close-grip bench press', press({ x: 0.22, down: [0.18, 0.15], elbow: [0.25, -0.6, 0.8] }), { on: ['triceps'], also: ['chest', 'frontDelts'], yaw: 50, cues: ['Grip the bar at shoulder width, no closer', 'Keep your elbows tucked by your ribs on the way down', 'Touch low on your chest, then press until your arms are straight'], avoid: 'Gripping so narrow that your wrists bend' }),
     M('incline-bench', 'Incline bench press', press({ tilt: 32, down: [0.16, 0.0] }), { on: ['chest', 'frontDelts'], also: ['triceps'], yaw: 55, cues: ['Set the bench to about 30°', 'Lower the bar to your upper chest, just below the collarbones', 'Press straight up so the bar finishes over your shoulders'], avoid: 'Lifting your hips off the seat to finish the rep' }),
-    M('db-bench', 'Dumbbell bench press', press({ x: 0.42, spread: 0.2, down: [0.1, 0.08], db: true }), { on: ['chest'], also: ['frontDelts', 'triceps'], yaw: 50, cues: ['Start with the dumbbells over your shoulders, wrists stacked', 'Lower until your upper arms are level with the bench or just below', 'Press up and slightly in without banging the weights together'], avoid: 'Letting the dumbbells drift out past your elbows' }),
-    M('incline-db-press', 'Incline dumbbell press', press({ tilt: 32, x: 0.42, spread: 0.2, down: [0.09, 0.03], db: true }), { on: ['chest', 'frontDelts'], also: ['triceps'], yaw: 55, cues: ['Set the bench to about 30° and pin your shoulder blades back', 'Lower the dumbbells beside your upper chest, forearms vertical', 'Press up until they are over your shoulders'], avoid: 'Setting the bench so steep that it turns into a shoulder press' }),
+    M('db-bench', 'Dumbbell bench press', press({ x: 0.42, spread: 0.2, down: [0.1, 0.15], db: true }), { on: ['chest'], also: ['frontDelts', 'triceps'], yaw: 50, cues: ['Start with the dumbbells over your shoulders, wrists stacked', 'Lower until your upper arms are level with the bench or just below', 'Press up and slightly in without banging the weights together'], avoid: 'Letting the dumbbells drift out past your elbows' }),
+    M('incline-db-press', 'Incline dumbbell press', press({ tilt: 32, x: 0.42, spread: 0.2, down: [0.09, 0.08], db: true }), { on: ['chest', 'frontDelts'], also: ['triceps'], yaw: 55, cues: ['Set the bench to about 30° and pin your shoulder blades back', 'Lower the dumbbells beside your upper chest, forearms vertical', 'Press up until they are over your shoulders'], avoid: 'Setting the bench so steep that it turns into a shoulder press' }),
     M('chest-press-machine', 'Machine chest press', machinePress({}), { on: ['chest'], also: ['frontDelts', 'triceps'], lift: hard, yaw: 55, cues: ['Set the seat so the handles line up with mid-chest', 'Keep your shoulder blades against the pad as you press', 'Let the handles come back slowly until you feel a stretch'], avoid: 'Letting your shoulders roll forward at the end' }),
     M('chest-fly', 'Dumbbell fly', flye({}), { on: ['chest'], also: ['frontDelts'], lift: hard, yaw: 25, cues: ['Keep a slight, fixed bend in your elbows', 'Open your arms wide until you feel your chest stretch', 'Bring the weights together as if hugging a barrel'], avoid: 'Bending your elbows more on the way up, which turns it into a press' }),
     M('cable-fly', 'Cable fly', flye({ cables: true }), { on: ['chest'], also: ['frontDelts'], lift: hard, yaw: 30, cues: ['Step forward so the cables pull your arms back', 'Keep your chest up and your elbows slightly bent', 'Sweep your hands together and squeeze for a moment'], avoid: 'Leaning your whole body into each rep' }),
@@ -465,7 +465,7 @@ export function makeMoves(rig) {
     M('front-squat', 'Front squat', squat({ front: true, lean: 18, deep: 0.44 }), { on: ['quads'], also: ['glutes', 'abs', 'upperBack'], yaw: 50, cues: ['Rest the bar on the front of your shoulders, elbows high', 'Sit straight down and keep your chest up', 'Drive up while leading with your elbows'], avoid: 'Letting your elbows drop so the bar rolls forward' }),
     M('goblet-squat', 'Goblet squat', goblet, { on: ['quads', 'glutes'], also: ['adductors', 'abs'], yaw: 45, cues: ['Hold the dumbbell upright against your chest', 'Sit down between your knees with your chest up', 'Push through your whole foot to stand'], avoid: 'Letting the weight pull you forward' }),
     M('hack-squat', 'Hack squat', hack, { on: ['quads'], also: ['glutes'], yaw: 65, cues: ['Back and hips flat on the pad, feet in the middle of the platform', 'Lower slowly until your thighs are at least level with the platform', 'Push through your whole foot without locking hard at the top'], avoid: 'Letting your hips peel off the pad' }),
-    M('leg-press', 'Leg press', incline({}), { on: ['quads', 'glutes'], also: ['hamstrings', 'adductors'], yaw: 65, cues: ['Feet about shoulder width in the middle of the plate', 'Lower until your knees are bent about 90° or a little more', 'Push through your whole foot and stop just short of locking out'], avoid: 'Going so deep that your lower back curls off the pad' }),
+    M('leg-press', 'Leg press', incline({}), { on: ['quads', 'glutes'], also: ['hamstrings', 'adductors'], yaw: 95, cues: ['Feet about shoulder width in the middle of the plate', 'Lower until your knees are bent about 90° or a little more', 'Push through your whole foot and stop just short of locking out'], avoid: 'Going so deep that your lower back curls off the pad' }),
     M('leg-extension', 'Leg extension', kneeMachine(-12, 84, false), { on: ['quads'], lift: hard, yaw: 65, cues: ['Line your knees up with the machine’s hinge', 'Straighten your legs and squeeze for a moment', 'Lower slowly, all the way down'], avoid: 'Kicking the weight up and letting it drop' }),
     M('seated-leg-curl', 'Seated leg curl', kneeMachine(82, -22, true), { on: ['hamstrings'], also: ['calves'], lift: hard, yaw: 65, cues: ['Line your knees up with the hinge and lock the thigh pad down', 'Curl your heels under the seat', 'Let your legs straighten slowly to a full stretch'], avoid: 'Lifting your hips off the seat' }),
     M('lying-leg-curl', 'Lying leg curl', lyingCurl, { on: ['hamstrings'], also: ['calves'], lift: hard, yaw: 65, cues: ['Lie with your knees just past the edge of the pad', 'Keep your hips pressed down as you curl', 'Bring your heels toward your glutes, then lower slowly'], avoid: 'Letting your hips pop up' }),
@@ -475,7 +475,7 @@ export function makeMoves(rig) {
     M('hip-thrust', 'Hip thrust', thrust({}), { on: ['glutes'], also: ['hamstrings', 'quads'], lift: hard, yaw: 65, cues: ['Rest your shoulder blades on the bench, bar over your hips', 'Chin tucked, drive through your heels', 'Finish with your shins vertical and body level, and squeeze'], avoid: 'Arching your lower back at the top' }),
     M('glute-bridge', 'Glute bridge', thrust({ bar: false, bench: false }), { on: ['glutes'], also: ['hamstrings'], lift: hard, yaw: 65, cues: ['Lie on your back with your heels close to your hips', 'Push through your heels and lift your hips', 'Make a straight line from shoulders to knees and squeeze'], avoid: 'Pushing up with your lower back' }),
     M('glute-kickback', 'Cable glute kickback', kickback, { on: ['glutes'], also: ['hamstrings'], lift: hard, yaw: 65, cues: ['Hold the machine and lean forward slightly', 'Push your heel back with a nearly straight leg', 'Squeeze at the top and return slowly'], avoid: 'Arching your back to lift the leg higher' }),
-    M('hip-abduction', 'Hip abduction', hipMachine(6, 40, false), { on: ['glutes'], lift: hard, yaw: 20, cues: ['Sit back with your knees against the pads', 'Push your knees apart as far as you can', 'Pause, then come back slowly'], avoid: 'Letting the weight stack slam between reps' }),
+    M('hip-abduction', 'Hip abduction', hipMachine(6, 40, false), { on: ['glutes'], lift: hard, yaw: 40, cues: ['Sit back with your knees against the pads', 'Push your knees apart as far as you can', 'Pause, then come back slowly'], avoid: 'Letting the weight stack slam between reps' }),
     M('hip-adduction', 'Hip adduction', hipMachine(42, 7, true), { on: ['adductors'], lift: hard, yaw: 20, cues: ['Start with your legs apart at a comfortable stretch', 'Squeeze your knees together', 'Open slowly and stay in control'], avoid: 'Starting so wide that it hurts your groin' }),
     M('standing-calf-raise', 'Standing calf raise', calfStand, { on: ['calves'], lift: hard, yaw: 60, cues: ['Balls of your feet on the step, legs nearly straight', 'Rise as high as you can and pause', 'Lower your heels below the step for a full stretch'], avoid: 'Bouncing out of the bottom' }),
     M('seated-calf-raise', 'Seated calf raise', calfSit, { on: ['calves'], lift: hard, yaw: 60, cues: ['Pad on your lower thighs, balls of your feet on the step', 'Push up as high as you can and pause', 'Lower slowly until your calves stretch'], avoid: 'Short, bouncy reps' }),

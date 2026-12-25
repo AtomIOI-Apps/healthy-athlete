@@ -292,6 +292,39 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("14-rest-over")
     }
 
+    func testProperFormOpensFromTheWorkout() {
+        let app = openWorkout()
+        app.buttons["form-Bench Press"].tap()
+        let play = app.buttons["formPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        play.tap()
+        XCTAssertEqual(play.label, "Play", "paused")
+        snap("31-form-bench")
+        let stage = app.descendants(matching: .any).matching(identifier: "formStage").firstMatch
+        XCTAssertTrue(stage.exists)
+        app.sliders["formPosition"].adjust(toNormalizedSliderPosition: 1)
+        stage.swipeLeft()
+        snap("32-form-bench-turned")
+
+        // Another example, for names the app gets wrong.
+        for (id, picture) in [("back-squat", "33-form-squat"), ("lat-pulldown", "34-form-pulldown"), ("leg-press", "35-form-leg-press")] {
+            app.buttons["formChoose"].tap()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            search.typeText(id.replacingOccurrences(of: "-", with: " "))
+            let row = app.buttons["example-\(id)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            XCTAssertTrue(play.waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 2)
+            snap(picture)
+        }
+        app.buttons["formDone"].tap()
+        XCTAssertTrue(app.buttons["logSet"].waitForExistence(timeout: 5))
+    }
+
     private func seconds(_ clock: String) -> Int {
         clock.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
     }

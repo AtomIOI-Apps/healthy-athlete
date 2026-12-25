@@ -22,6 +22,8 @@ final class Exercise {
     var barWeight: Double?
     /// 2 = both ends of a bar, 1 = one stack; nil = go by the name.
     var plateSides: Int?
+    /// The 3D example you chose for it; nil = go by the name. See `example`.
+    var formID: String?
     var createdAt: Date = Date()
 
     @Relationship(deleteRule: .nullify, inverse: \TemplateItem.exercise)

@@ -282,6 +282,7 @@ struct NextTimeNoteSheet: View {
 struct ExerciseDetailView: View {
     @Bindable var exercise: Exercise
     var showsDoneButton = false
+    @State private var showsForm = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -304,6 +305,15 @@ struct ExerciseDetailView: View {
 
     var body: some View {
         Form {
+            Section {
+                if let example = exercise.example {
+                    FormPreview(example: example) { showsForm = true }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.black.opacity(0.35))
+                } else {
+                    Button("Choose a 3D example") { showsForm = true }
+                }
+            }
             Section("Name") {
                 TextField("Exercise name", text: $exercise.name)
             }
@@ -350,6 +360,7 @@ struct ExerciseDetailView: View {
             }
         }
         .themedList(Theme.exercises)
+        .sheet(isPresented: $showsForm) { FormSheet(exercise: exercise) }
         .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
