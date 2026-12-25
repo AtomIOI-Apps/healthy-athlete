@@ -549,17 +549,17 @@ final class HealthyAthleteUITests: XCTestCase {
         func row(_ muscle: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: "muscle-\(muscle)").firstMatch
         }
-        tapBody(x: 16, y: 0.27)
+        tapBody(x: 14, y: 0.27)
         XCTAssertTrue(row("chest").waitForExistence(timeout: 5))
         XCTAssertTrue(row("chest").label.contains("Today"), "got \(row("chest").label)")
         snap("31-muscle-picked")
-        tapBody(x: -59, y: 0.324)
+        tapBody(x: -53, y: 0.324)
         XCTAssertTrue(row("biceps").waitForExistence(timeout: 5), "arms are tapped where they're drawn")
 
         app.buttons["Back"].tap()
         Thread.sleep(forTimeInterval: 1.5)
         snap("32-muscles-back")
-        tapBody(x: 20, y: 0.6)
+        tapBody(x: 18, y: 0.6)
         XCTAssertTrue(row("hamstrings").waitForExistence(timeout: 5))
         XCTAssertTrue(row("hamstrings").label.contains("Yesterday") || row("hamstrings").label.contains("2 days ago"))
 
@@ -585,8 +585,9 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("34-all-muscles")
         unknown.tap()
         let quads = app.buttons["pick-quads"]
-        XCTAssertTrue(quads.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !quads.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["pick-chest"].waitForExistence(timeout: 5))
+        // Rows further down don't exist until they're scrolled to.
+        for _ in 0..<4 where !(quads.exists && quads.isHittable) { app.swipeUp() }
         quads.tap()
         assertValue(quads, "Main")
         quads.tap()

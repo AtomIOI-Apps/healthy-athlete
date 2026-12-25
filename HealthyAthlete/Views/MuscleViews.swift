@@ -87,15 +87,19 @@ struct MuscleCard: View {
                         .foregroundStyle(Theme.accent)
                         .accessibilityIdentifier("allMuscles")
                 }
+                // Above the body and always there, so nothing moves when you tap a muscle.
+                Group {
+                    if let selected {
+                        MuscleRow(muscle: selected, report: report)
+                    } else {
+                        Text(hint(report)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 if Figure.isAvailable {
                     figure(report)
                 }
                 legend
-                if let selected {
-                    MuscleRow(muscle: selected, report: report)
-                        .padding(14)
-                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-                }
                 if !report.unplaced.isEmpty {
                     Button { showAll = true } label: {
                         Text("Not counted yet: \(report.unplaced.map(\.name).joined(separator: ", "))")
@@ -115,7 +119,7 @@ struct MuscleCard: View {
     private func figure(_ report: MuscleReport) -> some View {
         VStack(spacing: 10) {
             BodyView(colors: report.status.mapValues(\.color), selected: $selected.animation(Theme.spring), showsBack: $showsBack)
-                .frame(height: 400)
+                .frame(height: 360)
                 .accessibilityElement()
                 .accessibilityLabel("Body, \(showsBack ? "back" : "front")")
                 .accessibilityValue(summary(report))
@@ -130,6 +134,12 @@ struct MuscleCard: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func hint(_ report: MuscleReport) -> String {
+        let fresh = report.sorted.filter { report[$0].level == .fresh }.count
+        return fresh == report.sorted.count ? "Everything is fresh. Tap a muscle to see when you last trained it."
+            : "\(fresh) of \(report.sorted.count) are fresh. Tap a muscle to see when you last trained it."
+    }
+
     private func summary(_ report: MuscleReport) -> String {
         let tired = report.sorted.filter { report[$0].level != .fresh }
         return tired.isEmpty ? "Everything is fresh" : "Not fresh yet: " + tired.map(\.name).joined(separator: ", ")
@@ -137,7 +147,7 @@ struct MuscleCard: View {
 
     private var legend: some View {
         HStack(spacing: 16) {
-            key("Just trained", Theme.worked)
+            key("Needs rest", Theme.worked)
             key("Recovering", Theme.recovering)
             key("Fresh", Theme.fresh)
         }
