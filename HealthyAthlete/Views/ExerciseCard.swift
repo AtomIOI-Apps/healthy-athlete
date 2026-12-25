@@ -60,6 +60,7 @@ struct ExerciseCard<MenuContent: View>: View {
     let onNote: (Exercise) -> Void
     let onUseTarget: () -> Void
     let onMachine: () -> Void
+    let onForm: () -> Void
     @ViewBuilder let menu: () -> MenuContent
 
     @Environment(\.modelContext) private var context
@@ -117,7 +118,10 @@ struct ExerciseCard<MenuContent: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("plan-\(item.displayName)")
-                if let machine = item.machine { machineButton(machine) }
+                HStack(spacing: 16) {
+                    if let machine = item.machine { machineButton(machine) }
+                    if item.exercise?.example != nil { FormButton(exerciseName: item.displayName, action: onForm) }
+                }
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: onFold)

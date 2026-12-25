@@ -29,6 +29,7 @@ struct ActiveWorkoutView: View {
     @State private var noteExercise: Exercise?
     @State private var machineItem: SessionItem?
     @State private var platesItem: SessionItem?
+    @State private var formExercise: Exercise?
 
     private var items: [SessionItem] { session.orderedItems }
 
@@ -100,6 +101,7 @@ struct ActiveWorkoutView: View {
                 }
             }
             .sheet(item: $machineItem) { MachineSheet(item: $0) }
+            .sheet(item: $formExercise) { FormSheet(exercise: $0) }
             .sheet(item: $noteExercise) { NextTimeNoteSheet(exercise: $0) }
             .sheet(item: $platesItem) { item in
                 if let exercise = item.exercise { PlateSheet(item: item, exercise: exercise) }
@@ -156,6 +158,7 @@ struct ActiveWorkoutView: View {
                     onNote: { noteExercise = $0 },
                     onUseTarget: { live.draft.use(item.target) },
                     onMachine: { machineItem = item },
+                    onForm: { formExercise = item.exercise },
                     menu: { menu(for: item) }
                 )
                 .id(item.id)
@@ -294,6 +297,7 @@ struct ActiveWorkoutView: View {
             .disabled(item.targetSets <= 1)
             Button { targetsItem = item } label: { Label("Reps & rest…", systemImage: "slider.horizontal.3") }
             Button { platesItem = item } label: { Label("Plates…", systemImage: "circle.circle") }
+            Button { formExercise = item.exercise } label: { Label("Proper form…", systemImage: "figure.strengthtraining.traditional") }
             Button { notesExercise = item.exercise } label: { Label("Notes & history…", systemImage: "note.text") }
             Divider()
             Button { machineItem = item } label: { Label("Change machine…", systemImage: "gearshape.2") }

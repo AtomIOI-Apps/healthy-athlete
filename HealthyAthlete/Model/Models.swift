@@ -22,6 +22,8 @@ final class Exercise {
     var barWeight: Double?
     /// 2 = both ends of a bar, 1 = one stack; nil = go by the name.
     var plateSides: Int?
+    /// The 3D example you chose for it; nil = go by the name. See `example`.
+    var formID: String?
     /// Your own pick of what it trains; nil = go by the name. See `muscles`.
     var musclesData: Data?
     var createdAt: Date = Date()

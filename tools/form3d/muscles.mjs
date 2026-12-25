@@ -41,7 +41,7 @@ function muscle(p, bones, j) {
     }
     if (y > 1.5) return z < 0.045 && y < 1.6 ? 'traps' : null;
     if (y > 1.268 + Math.max(0, x - 0.1) * 0.55) return y < 1.497 - 0.25 * Math.max(0, 0.06 - x) && z > 0.03 ? 'chest' : y > 1.46 ? 'traps' : 'lats';
-    if (x < 0.074 - Math.max(0, 1.03 - y) * 0.35 && y > 0.925) return 'abs';
+    if (x < 0.074 - Math.max(0, 1.03 - y) * 0.35 && y > 0.955) return 'abs';
     if (y > 1.02 - (x - 0.07) * 0.1 && x > 0.05) return z < 0.035 && y > 1.16 ? 'lats' : 'obliques';
     if (y > 0.96 && z < 0.045 && x > 0.12) return 'glutes';
     if (x > 0.06 + Math.max(0, y - 0.9) * 0.9 && y < 0.985) return 'quads';
@@ -67,6 +67,6 @@ export function paint({ p, tris, skin, joints }) {
   for (let k = 0; k < 2; k++) w = w.map((row, i) => { const o = row.map(v => v * 0.4), n = [...near[i]]; for (const j of n) for (let m = 0; m < o.length; m++) o[m] += w[j][m] * 0.6 / n.length; return o; });
   const groups = w.map(row => [...row].map((v, m) => [m, +v.toFixed(3)]).filter(g => g[1] > 0.06).sort((a, b) => b[1] - a[1]).slice(0, 3));
   // Short shorts, so the figure is dressed.
-  const shorts = p.map(([x, y, z], i) => { const hand = skin[i].some(([b]) => /hand|finger|thumb|fore/i.test(BONES[b].name)); return !hand && y < 1.0 + 0.0 * z && y > 0.80 + Math.abs(x) * 0.1 ? 1 : 0; });
+  const shorts = p.map(([x, y, z], i) => { const hand = skin[i].some(([b]) => /hand|finger|thumb|fore/i.test(BONES[b].name)); return !hand && y < (z < 0.02 ? 1.05 : 1.01) && y > 0.80 + Math.abs(x) * 0.1 ? 1 : 0; });
   return { groups, shorts };
 }

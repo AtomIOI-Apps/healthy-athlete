@@ -41,6 +41,7 @@ final class Figure {
 
     private static let mesh: Mesh? = load()
     static var isAvailable: Bool { mesh != nil }
+    static var boneCount: Int { mesh?.info.bones.count ?? 0 }
     static var muscles: [String] { mesh?.info.muscles ?? [] }
     /// Standing relaxed, arms a little away from the body.
     static var standing: Pose? {
