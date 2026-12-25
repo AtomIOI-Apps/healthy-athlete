@@ -154,16 +154,11 @@ private struct FormMuscles: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(color).frame(width: 10, height: 10)
             Text(title).foregroundStyle(.secondary)
-            Text(muscles.map { Self.names[$0] ?? $0.capitalized }.joined(separator: ", "))
+            Text(muscles.map { Muscle(rawValue: $0)?.name ?? $0 }.joined(separator: ", "))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
-
-    private static let names = [
-        "frontDelts": "Front delts", "sideDelts": "Side delts", "rearDelts": "Rear delts", "upperBack": "Upper back",
-        "lowerBack": "Lower back", "adductors": "Inner thighs",
-    ]
 }
 
 /// Picks the example by hand, for names the app doesn't know or gets wrong.

@@ -10,6 +10,10 @@ enum Theme {
     static let forest = Color(red: 0.08, green: 0.62, blue: 0.40)
     static let history = Color(red: 0.08, green: 0.58, blue: 0.62)
     static let exercises = Color(red: 0.18, green: 0.64, blue: 0.24)
+    /// Muscles, from needing rest to fresh. Fresh is quieter than the accent, so what you trained stands out.
+    static let worked = Color(red: 0.93, green: 0.22, blue: 0.52)
+    static let recovering = Color(red: 0.62, green: 0.52, blue: 1.0)
+    static let fresh = Color(red: 0.32, green: 0.68, blue: 0.54)
     static let record = Color(red: 1.0, green: 0.82, blue: 0.30)
     static let cue = Color(red: 1.0, green: 0.84, blue: 0.40)
     static let note = Color(red: 0.45, green: 0.83, blue: 0.98)

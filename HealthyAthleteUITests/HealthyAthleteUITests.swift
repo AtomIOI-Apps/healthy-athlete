@@ -567,6 +567,69 @@ final class HealthyAthleteUITests: XCTestCase {
         snap("28-history-recap")
     }
 
+    func testBodyShowsTrainedAndFreshMuscles() {
+        let app = launch(["-demo-muscles"])
+        XCTAssertTrue(app.tabBars.buttons["History"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["History"].tap()
+        let body = app.descendants(matching: .any).matching(identifier: "body").firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        snap("30-muscles-front")
+
+        func tapBody(x: CGFloat, y: CGFloat) {
+            body.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).withOffset(CGVector(dx: x, dy: 0)).tap()
+        }
+        func row(_ muscle: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "muscle-\(muscle)").firstMatch
+        }
+        tapBody(x: 14, y: 0.27)
+        XCTAssertTrue(row("chest").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("chest").label.contains("Today"), "got \(row("chest").label)")
+        snap("31-muscle-picked")
+        tapBody(x: -53, y: 0.324)
+        XCTAssertTrue(row("biceps").waitForExistence(timeout: 5), "arms are tapped where they're drawn")
+
+        app.buttons["Back"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        snap("32-muscles-back")
+        tapBody(x: 18, y: 0.6)
+        XCTAssertTrue(row("hamstrings").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("hamstrings").label.contains("Yesterday") || row("hamstrings").label.contains("2 days ago"))
+
+        // Dragging halfway across turns it to the front again.
+        let from = body.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: body.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.buttons["Front"].isSelected)
+        Thread.sleep(forTimeInterval: 1)
+        snap("33-muscles-turned")
+    }
+
+    func testPickingMusclesForAnExerciseTheAppDoesNotKnow() {
+        let app = launch(["-demo-muscles"])
+        XCTAssertTrue(app.tabBars.buttons["History"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["History"].tap()
+        let all = app.buttons["allMuscles"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        all.tap()
+        let unknown = app.buttons["Sled Drag"]
+        XCTAssertTrue(unknown.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap("34-all-muscles")
+        unknown.tap()
+        let quads = app.buttons["pick-quads"]
+        XCTAssertTrue(app.buttons["pick-chest"].waitForExistence(timeout: 5))
+        // Rows further down don't exist until they're scrolled to.
+        for _ in 0..<4 where !(quads.exists && quads.isHittable) { app.swipeUp() }
+        quads.tap()
+        assertValue(quads, "Main")
+        quads.tap()
+        assertValue(quads, "Helps")
+        snap("35-pick-muscles")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Sled Drag"].waitForNonExistence(timeout: 5), "it's counted now")
+    }
+
     func testTemplateEditPersistsWhenChosen() {
         let app = openWorkout()
         app.buttons["menu-Bench Press"].tap()
