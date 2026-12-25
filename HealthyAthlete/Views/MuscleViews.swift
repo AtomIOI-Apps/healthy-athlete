@@ -87,7 +87,7 @@ struct MuscleCard: View {
                         .foregroundStyle(Theme.accent)
                         .accessibilityIdentifier("allMuscles")
                 }
-                if BodyView.isAvailable {
+                if Figure.isAvailable {
                     figure(report)
                 }
                 legend

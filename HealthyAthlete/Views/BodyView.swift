@@ -9,13 +9,6 @@ struct BodyView: UIViewRepresentable {
     /// Which side faces you. Setting it turns the body around.
     @Binding var showsBack: Bool
 
-    /// `Body.usdz`: a figure facing +z, about 1.8 tall with its feet at 0. Each muscle is a node
-    /// named after its `Muscle` raw value; everything else (head, hands, feet) stays gray.
-    private static let figure: SCNNode? = Bundle.main.url(forResource: "Body", withExtension: "usdz")
-        .flatMap { try? SCNScene(url: $0) }?.rootNode
-
-    static var isAvailable: Bool { figure != nil }
-
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> SCNView {
@@ -40,10 +33,10 @@ struct BodyView: UIViewRepresentable {
         let scene = SCNScene()
         let camera = SCNNode()
         private let turntable = SCNNode()
-        private var muscles: [Muscle: SCNMaterial] = [:]
+        private let figure = Figure()
         private var parent: BodyView
         private var angleAtStart: Float = 0
-        private var isColored = false
+        private var painted: (colors: [Muscle: Color], selected: Muscle?)?
         /// The side it faces, or is on its way to.
         private var showsBack: Bool
 
@@ -52,25 +45,9 @@ struct BodyView: UIViewRepresentable {
             showsBack = parent.showsBack
             super.init()
             scene.rootNode.addChildNode(turntable)
-            if let figure = BodyView.figure?.clone() { dress(figure) }
+            if let figure { turntable.addChildNode(figure.node) }
             turntable.eulerAngles.y = parent.showsBack ? .pi : 0
             light()
-        }
-
-        private func dress(_ figure: SCNNode) {
-            figure.enumerateHierarchy { node, _ in
-                // Clones share their geometry, and so its materials, until it's copied.
-                guard let geometry = node.geometry?.copy() as? SCNGeometry else { return }
-                let material = SCNMaterial()
-                material.lightingModel = .blinn
-                material.diffuse.contents = UIColor(white: 0.30, alpha: 1)
-                material.specular.contents = UIColor(white: 0.22, alpha: 1)
-                material.shininess = 0.25
-                geometry.materials = [material]
-                node.geometry = geometry
-                if let muscle = Self.muscle(of: node) { muscles[muscle] = material }
-            }
-            turntable.addChildNode(figure)
         }
 
         private func light() {
@@ -96,30 +73,23 @@ struct BodyView: UIViewRepresentable {
             scene.rootNode.addChildNode(camera)
         }
 
-        private static func muscle(of node: SCNNode?) -> Muscle? {
-            var node = node
-            while let current = node {
-                if let muscle = current.name.flatMap(Muscle.init(rawValue:)) { return muscle }
-                node = current.parent
-            }
-            return nil
-        }
-
         func update(_ new: BodyView) {
             let turn = new.showsBack != showsBack
             showsBack = new.showsBack
             parent = new
-            SCNTransaction.begin()
-            SCNTransaction.animationDuration = isColored ? 0.35 : 0
-            isColored = true
-            for (muscle, material) in muscles {
-                let color = UIColor(new.colors[muscle] ?? Theme.fresh)
-                material.diffuse.contents = color
-                material.emission.contents = muscle == new.selected ? color : UIColor.black
-                material.emission.intensity = 0.45
-            }
-            SCNTransaction.commit()
+            paint()
             if turn { settle(at: new.showsBack ? .pi : 0) }
+        }
+
+        /// Repaints only when something changed: it rebuilds the whole surface.
+        private func paint() {
+            if let painted, painted.colors == parent.colors, painted.selected == parent.selected { return }
+            painted = (parent.colors, parent.selected)
+            figure?.paint(body: UIColor(white: 0.36, alpha: 1)) { name in
+                guard let muscle = Muscle(rawValue: name) else { return nil }
+                let color = UIColor(parent.colors[muscle] ?? Theme.fresh)
+                return muscle == parent.selected ? color.lighter : color
+            }
         }
 
         // MARK: Turning
@@ -171,7 +141,8 @@ struct BodyView: UIViewRepresentable {
         @objc func tap(_ gesture: UITapGestureRecognizer) {
             guard let view = gesture.view as? SCNView else { return }
             let hit = view.hitTest(gesture.location(in: view), options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
-            let muscle = Self.muscle(of: hit.first?.node)
+            let muscle = hit.first.flatMap { figure?.muscle(atFace: $0.faceIndex) }.flatMap(Muscle.init(rawValue:))
+            guard muscle != nil || parent.selected != nil else { return }
             Haptics.tap()
             parent.selected = muscle == parent.selected ? nil : muscle
         }
@@ -182,5 +153,14 @@ struct BodyView: UIViewRepresentable {
             let speed = pan.velocity(in: pan.view)
             return abs(speed.x) > abs(speed.y)
         }
+    }
+}
+
+private extension UIColor {
+    /// Halfway to white.
+    var lighter: UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: nil)
+        return UIColor(red: (r + 1) / 2, green: (g + 1) / 2, blue: (b + 1) / 2, alpha: 1)
     }
 }

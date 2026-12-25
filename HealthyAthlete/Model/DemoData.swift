@@ -101,7 +101,31 @@ enum DemoData {
         if ProcessInfo.processInfo.arguments.contains("-demo-recap") {
             seedRecap(active, lifts: [bench, row, incline, lateral], in: context)
         }
+        if ProcessInfo.processInfo.arguments.contains("-demo-muscles") {
+            seedLegDay([squat, rdl, Exercise(name: "Sled Drag")], in: context)
+        }
         try? context.save()
+    }
+
+    /// `-demo-muscles`: legs yesterday, so some muscles are halfway, and an exercise the app doesn't know.
+    private static func seedLegDay(_ lifts: [Exercise], in context: ModelContext) {
+        let start = Date().addingTimeInterval(-30 * 3600)
+        let session = WorkoutSession(name: "Lower A", template: nil)
+        session.startedAt = start
+        session.endedAt = start.addingTimeInterval(50 * 60)
+        context.insert(session)
+        for (i, lift) in lifts.enumerated() {
+            if lift.modelContext == nil { context.insert(lift) }
+            let item = SessionItem(position: i, exercise: lift)
+            context.insert(item)
+            item.session = session
+            for j in 0..<3 {
+                let logged = LoggedSet(weight: 225, reps: 8, rir: 2, isWarmup: false,
+                                       completedAt: start.addingTimeInterval(Double(i * 12 + j * 3) * 60))
+                context.insert(logged)
+                logged.item = item
+            }
+        }
     }
 
     /// `-demo-recap`: six more weeks of history and a workout that's ready to finish.
